@@ -51,7 +51,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC',sans-serif;back
 .occ-fill{height:5px;border-radius:99px;background:linear-gradient(90deg,#D69B47 0%,#FFD971 100%);transition:width .4s;box-shadow:0 0 6px rgba(255,217,113,.5);}
 
 /* Main */
-.main{margin-left:228px;flex:1;min-height:100vh;}
+.main{margin-left:228px;flex:1;min-height:100vh;min-width:0;}
 .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 26px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:50;background-image:linear-gradient(180deg,#FFFAEF 0%,var(--surface) 100%);}
 .topbar-left{display:flex;align-items:center;gap:10px;}
 .topbar h2{font-size:16px;font-weight:700;color:var(--text);}
@@ -113,7 +113,11 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Noto Sans TC',sans-serif;back
 .table-wrap{overflow-x:auto;}
 table{width:100%;border-collapse:collapse;font-size:13px;}
 th{background:var(--surface2);text-align:left;padding:10px 13px;font-size:11px;font-weight:700;color:var(--text2);white-space:nowrap;border-bottom:1px solid var(--border);letter-spacing:.03em;text-transform:uppercase;}
-td{padding:10px 13px;border-bottom:1px solid var(--border);vertical-align:middle;}
+td{padding:10px 13px;border-bottom:1px solid var(--border);vertical-align:middle;white-space:nowrap;}
+/* 最後一欄（多半是備註）允許換行，其他欄不換行，太寬就左右滑動 */
+td:last-child{white-space:normal;min-width:140px;}
+.card,.grid-2 > *{min-width:0;}
+.stats-grid.auto{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));}
 tr:last-child td{border-bottom:none;}
 tbody tr:nth-child(even) td{background:#FAFBFD;}
 tbody tr:hover td{background:#EEF4FF!important;}
@@ -257,10 +261,22 @@ textarea{resize:vertical;min-height:72px;}
 .info-val{color:var(--text);font-weight:500;flex:1;}
 
 /* Pay rows */
-.pay-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);flex-wrap:wrap;}
+/* 繳費列：固定格子，金額永遠在最右邊、不會被擠到下一行 */
+.pay-row{display:grid;grid-template-columns:64px 92px minmax(0,1fr) auto 84px;grid-template-areas:"room name due badge amt";align-items:center;column-gap:10px;padding:9px 0;border-bottom:1px solid var(--border);}
+.pay-row > .pay-room{grid-area:room;}
+.pay-row > .pay-name{grid-area:name;width:auto!important;}
+.pay-row > .pay-due-wrap{grid-area:due;min-width:0!important;display:flex;align-items:center;flex-wrap:wrap;gap:2px;}
+.pay-row > div:nth-child(4){grid-area:badge;}
+.pay-row > .pay-amt{grid-area:amt;width:auto!important;}
+*:has(> .pay-row){container-type:inline-size;}
+/* 卡片太窄時：名字和收款日疊成兩行，房號、狀態、金額保持同一排 */
+@container (max-width:460px){
+  .pay-row{grid-template-columns:58px minmax(0,1fr) auto 72px;grid-template-areas:"room name badge amt" "room due badge amt";row-gap:3px;column-gap:8px;}
+  .pay-row > .pay-due-wrap .pay-day-circle{width:22px;height:22px;font-size:10.5px;border-width:1.5px;}
+}
 .pay-row:last-child{border-bottom:none;}
 .pay-room{font-size:13px;font-weight:700;width:60px;flex-shrink:0;}
-.pay-name{font-size:13px;color:var(--text2);min-width:60px;}
+.pay-name{font-size:13px;color:var(--text2);width:84px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pay-due-wrap{flex:1;min-width:120px;}
 .pay-due{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600;background:var(--surface2);}
 /* Payment day circle badge */
@@ -298,12 +314,257 @@ textarea{resize:vertical;min-height:72px;}
 .empty-state p{font-size:13px;}
 
 /* Toast */
-.toast{position:fixed;bottom:22px;right:22px;background:#5D4631;color:#fff;padding:11px 18px;border-radius:12px;font-size:13.5px;z-index:9999;animation:slideUp .22s ease;box-shadow:var(--shadow-lg);}
+.toast{position:fixed;bottom:22px;right:22px;background:#5D4631;color:#fff;padding:11px 18px;border-radius:12px;font-size:13.5px;z-index:9999;animation:toastIn .35s cubic-bezier(.2,.9,.3,1.3) both, toastOut .3s ease 2.3s forwards;box-shadow:var(--shadow-lg);}
 @keyframes slideUp{from{opacity:0;transform:translateY(7px);}to{opacity:1;transform:translateY(0);}}
 
 /* Page */
 .page{display:none;}
 .page.active{display:block;}
+
+/* ══════════ 動畫效果 ══════════ */
+@keyframes pageIn{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:none;}}
+@keyframes riseIn{from{opacity:0;transform:translateY(16px) scale(.98);}to{opacity:1;transform:none;}}
+@keyframes rowIn{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:none;}}
+@keyframes growX{from{transform:scaleX(0);}to{transform:scaleX(1);}}
+@keyframes fadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes popIn{from{opacity:0;transform:translateY(18px) scale(.94);}to{opacity:1;transform:none;}}
+@keyframes iconBounce{0%{transform:scale(1);}35%{transform:scale(1.35) rotate(-8deg);}65%{transform:scale(.92);}100%{transform:scale(1);}}
+@keyframes toastIn{from{opacity:0;transform:translateY(16px) scale(.9);}to{opacity:1;transform:none;}}
+@keyframes toastOut{to{opacity:0;transform:translateY(10px);}}
+@keyframes winOn{0%{fill:#E8DECC;}40%{fill:#FFF6D0;}100%{}}
+@keyframes winPop{0%{transform:scale(.6);opacity:0;}70%{transform:scale(1.12);}100%{transform:scale(1);opacity:1;}}
+@keyframes smoke{0%{transform:translate(0,0) scale(.5);opacity:0;}20%{opacity:.55;}100%{transform:translate(8px,-22px) scale(1.6);opacity:0;}}
+
+/* 換頁：淡入上滑 */
+.page.active{animation:pageIn .35s cubic-bezier(.2,.8,.2,1);}
+/* 卡片依序浮現 */
+.page.entering .stat-card,.page.entering .card{animation:riseIn .5s cubic-bezier(.2,.8,.2,1) both;}
+.page.entering .stat-card:nth-child(2){animation-delay:.06s;}
+.page.entering .stat-card:nth-child(3){animation-delay:.12s;}
+.page.entering .stat-card:nth-child(4){animation-delay:.18s;}
+.page.entering .grid-2 > .card:nth-child(1){animation-delay:.22s;}
+.page.entering .grid-2 > .card:nth-child(2){animation-delay:.3s;}
+.page.entering > .card:nth-of-type(2){animation-delay:.1s;}
+.page.entering > .card:nth-of-type(3){animation-delay:.2s;}
+/* 表格與清單逐列滑入 */
+.page.entering tbody tr,.page.entering .pay-row,.page.entering .info-row{animation:rowIn .35s ease both;animation-delay:.36s;}
+.page.entering tbody tr:nth-child(1),.page.entering .pay-row:nth-child(1),.page.entering .info-row:nth-child(1){animation-delay:.1s;}
+.page.entering tbody tr:nth-child(2),.page.entering .pay-row:nth-child(2),.page.entering .info-row:nth-child(2){animation-delay:.13s;}
+.page.entering tbody tr:nth-child(3),.page.entering .pay-row:nth-child(3),.page.entering .info-row:nth-child(3){animation-delay:.16s;}
+.page.entering tbody tr:nth-child(4),.page.entering .pay-row:nth-child(4),.page.entering .info-row:nth-child(4){animation-delay:.19s;}
+.page.entering tbody tr:nth-child(5),.page.entering .pay-row:nth-child(5),.page.entering .info-row:nth-child(5){animation-delay:.22s;}
+.page.entering tbody tr:nth-child(6),.page.entering .pay-row:nth-child(6),.page.entering .info-row:nth-child(6){animation-delay:.25s;}
+.page.entering tbody tr:nth-child(7),.page.entering .pay-row:nth-child(7),.page.entering .info-row:nth-child(7){animation-delay:.28s;}
+.page.entering tbody tr:nth-child(8),.page.entering .pay-row:nth-child(8),.page.entering .info-row:nth-child(8){animation-delay:.31s;}
+.page.entering tbody tr:nth-child(9),.page.entering .pay-row:nth-child(9),.page.entering .info-row:nth-child(9){animation-delay:.34s;}
+/* 房間卡片依序彈出 */
+.page.entering .room-card{animation:riseIn .4s cubic-bezier(.2,.8,.2,1) both;}
+.page.entering .room-card:nth-child(2){animation-delay:.05s;}
+.page.entering .room-card:nth-child(3){animation-delay:.1s;}
+.page.entering .room-card:nth-child(4){animation-delay:.15s;}
+.room-card:hover{transform:translateY(-3px);box-shadow:0 8px 18px rgba(93,70,49,.14);}
+/* 進度條長出來 */
+.page.entering .prog-fill{transform-origin:left center;animation:growX .9s .25s cubic-bezier(.2,.8,.2,1) both;}
+/* 彈出視窗 */
+.modal-overlay{animation:fadeIn .2s ease;}
+.modal-overlay .modal{animation:popIn .32s cubic-bezier(.2,.9,.3,1.15);}
+/* 選單：滑過微移、點選圖示跳一下 */
+.nav-item:hover{transform:translateX(3px);}
+.nav-item.active .nav-icon{display:inline-block;animation:iconBounce .45s ease;}
+/* 按鈕按下回饋 */
+.btn:active,.pc-btn-income:active,.pc-btn-expense:active,.mp-nav:active,.mp-today:active,.tab:active{transform:scale(.95);}
+.stat-icon{transition:transform .25s cubic-bezier(.2,.9,.3,1.4);}
+.stat-card:hover .stat-icon{transform:scale(1.15) rotate(-6deg);}
+/* 小房子：窗戶依序亮燈、煙囪冒煙 */
+.bwin{cursor:pointer;transform-box:fill-box;transform-origin:center;transition:transform .15s;}
+.bwin:hover{transform:scale(1.18);}
+.page.entering .bwin{animation:winPop .4s cubic-bezier(.2,.9,.3,1.3) both;animation-delay:calc(var(--i) * 45ms + .25s);}
+.page.entering .bwin.lit > rect:first-child{animation:winOn .9s ease both;animation-delay:calc(var(--i) * 45ms + .45s);}
+.smoke{transform-box:fill-box;transform-origin:center;animation:smoke 3.6s ease-out infinite;opacity:0;}
+.smoke:nth-of-type(2){animation-delay:1.2s;}
+.smoke:nth-of-type(3){animation-delay:2.4s;}
+/* 窗戶裡的角色：走過去 → 停下揮手、轉身 → 走回來 → 再停一下（腳只在走路時擺動） */
+@keyframes walkAcross{0%,10%{transform:translateX(0);}42%,58%{transform:translateX(var(--dist));}90%,100%{transform:translateX(0);}}
+@keyframes walkBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-.5px);}}
+@keyframes legSwing{0%,100%{transform:rotate(20deg);}50%{transform:rotate(-20deg);}}
+@keyframes legWalk{0%{transform:rotate(0deg);}10.0%{transform:rotate(0deg);}12.67%{transform:rotate(20deg);}15.33%{transform:rotate(-20deg);}18.0%{transform:rotate(20deg);}20.67%{transform:rotate(-20deg);}23.33%{transform:rotate(20deg);}26.0%{transform:rotate(-20deg);}28.67%{transform:rotate(20deg);}31.33%{transform:rotate(-20deg);}34.0%{transform:rotate(20deg);}36.67%{transform:rotate(-20deg);}39.33%{transform:rotate(20deg);}42.0%{transform:rotate(0deg);}58.0%{transform:rotate(0deg);}60.67%{transform:rotate(20deg);}63.33%{transform:rotate(-20deg);}66.0%{transform:rotate(20deg);}68.67%{transform:rotate(-20deg);}71.33%{transform:rotate(20deg);}74.0%{transform:rotate(-20deg);}76.67%{transform:rotate(20deg);}79.33%{transform:rotate(-20deg);}82.0%{transform:rotate(20deg);}84.67%{transform:rotate(-20deg);}87.33%{transform:rotate(20deg);}90.0%{transform:rotate(0deg);}100%{transform:rotate(0deg);}}
+@keyframes legWalkB{0%{transform:rotate(0deg);}10.0%{transform:rotate(0deg);}12.67%{transform:rotate(-20deg);}15.33%{transform:rotate(20deg);}18.0%{transform:rotate(-20deg);}20.67%{transform:rotate(20deg);}23.33%{transform:rotate(-20deg);}26.0%{transform:rotate(20deg);}28.67%{transform:rotate(-20deg);}31.33%{transform:rotate(20deg);}34.0%{transform:rotate(-20deg);}36.67%{transform:rotate(20deg);}39.33%{transform:rotate(-20deg);}42.0%{transform:rotate(0deg);}58.0%{transform:rotate(0deg);}60.67%{transform:rotate(-20deg);}63.33%{transform:rotate(20deg);}66.0%{transform:rotate(-20deg);}68.67%{transform:rotate(20deg);}71.33%{transform:rotate(-20deg);}74.0%{transform:rotate(20deg);}76.67%{transform:rotate(-20deg);}79.33%{transform:rotate(20deg);}82.0%{transform:rotate(-20deg);}84.67%{transform:rotate(20deg);}87.33%{transform:rotate(-20deg);}90.0%{transform:rotate(0deg);}100%{transform:rotate(0deg);}}
+@keyframes faceFlip{0%{transform:scaleX(1);}50%{transform:scaleX(-1);}100%{transform:scaleX(-1);}}
+@keyframes faceFlipRev{0%{transform:scaleX(-1);}50%{transform:scaleX(1);}100%{transform:scaleX(1);}}
+@keyframes armWave{0%,42%{transform:rotate(0deg);}45%{transform:rotate(-150deg);}48%{transform:rotate(-115deg);}51%{transform:rotate(-150deg);}54%{transform:rotate(-115deg);}57%,100%{transform:rotate(0deg);}}
+.walker{animation:walkAcross var(--wd,6s) linear var(--wdl,0s) infinite;}
+.walker-flip,.walker-flip-static{transform-box:fill-box;transform-origin:center;}
+.walker-flip{animation:faceFlip var(--wd,6s) steps(1,end) var(--wdl,0s) infinite;}
+.walker-flip.rev{animation-name:faceFlipRev;}
+.walker-flip-static.rev{transform:scaleX(-1);}
+.walker-bob{animation:walkBob .45s ease-in-out infinite;}
+.leg,.arm{transform-box:fill-box;transform-origin:50% 0;}
+.arm{transform-origin:0 0;}
+.walker .leg-a{animation:legWalk var(--wd,6s) linear var(--wdl,0s) infinite;}
+.walker .leg-b{animation:legWalkB var(--wd,6s) linear var(--wdl,0s) infinite;}
+.walker .arm{animation:armWave var(--wd,6s) ease-in-out var(--wdl,0s) infinite;}
+/* 街上路人 */
+@keyframes streetWalk{from{transform:translateX(-20px);}to{transform:translateX(260px);}}
+@keyframes streetWalkRev{from{transform:translateX(260px);}to{transform:translateX(-20px);}}
+.street-walker{animation:streetWalk 18s linear infinite;}
+.street-walker.rev{animation-name:streetWalkRev;}
+.street-walker .leg-a{animation:legSwing .5s ease-in-out infinite;}
+.street-walker .leg-b{animation:legSwing .5s ease-in-out -.25s infinite;}
+
+/* ══════════ 🎮 房東遊戲 ══════════ */
+.hud{display:grid;grid-template-columns:1.25fr 1fr 1.35fr;gap:14px;margin-bottom:16px;padding:14px 16px;border-radius:16px;
+  background:linear-gradient(135deg,#5D4631 0%,#3D2F1F 100%);color:#FFF4D6;border:2px solid #C9A23E;
+  box-shadow:0 6px 18px rgba(61,47,31,.25),inset 0 1px 0 rgba(255,233,168,.25);position:relative;overflow:hidden;}
+.hud::after{content:'';position:absolute;top:0;left:-40%;width:30%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,233,168,.12),transparent);animation:hudShine 6s ease-in-out infinite;pointer-events:none;}
+@keyframes hudShine{0%,70%{left:-40%;}100%{left:130%;}}
+.hud-player,.hud-coins{display:flex;align-items:center;gap:12px;min-width:0;}
+.hud-coins,.hud-badges{border-left:1px solid rgba(255,233,168,.16);padding-left:16px;}
+.hud-badges{display:flex;flex-direction:column;justify-content:center;}
+.hud-info{flex:1;min-width:0;}
+.hud-avatar{position:relative;width:52px;height:52px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;
+  background:radial-gradient(circle at 35% 30%,#FFE9A8,#D69B47);border:2px solid #FFE9A8;box-shadow:0 0 0 3px rgba(201,162,62,.35);animation:avatarFloat 3s ease-in-out infinite;}
+@keyframes avatarFloat{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}
+.hud-lv{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);background:#B4654A;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;border:1.5px solid #FFE9A8;white-space:nowrap;}
+.hud-title{font-size:15px;font-weight:800;color:#FFE9A8;letter-spacing:.04em;}
+.hud-label{font-size:11px;color:rgba(255,233,168,.7);font-weight:600;margin-bottom:3px;}
+.hud-sub{font-size:11px;color:rgba(255,244,214,.75);margin-top:4px;}
+.hud-sub b{color:#FFD971;}
+.hud-bar{height:9px;border-radius:99px;background:rgba(0,0,0,.35);margin-top:5px;overflow:hidden;border:1px solid rgba(255,233,168,.2);}
+.hud-bar-fill{height:100%;border-radius:99px;position:relative;transform-origin:left center;}
+.page.entering .hud-bar-fill{animation:growX 1.1s .2s cubic-bezier(.2,.8,.2,1) both;}
+.hud-bar-fill.xp{background:linear-gradient(90deg,#7CA868,#B6E08F);}
+.hud-bar-fill.gold{background:linear-gradient(90deg,#D69B47,#FFD971);box-shadow:0 0 8px rgba(255,217,113,.6);}
+.hud-coin-ico{width:40px;height:40px;flex-shrink:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 35% 30%,#FFF1B8 0%,#FFD971 35%,#D69B47 100%);border:2px solid #B9822F;box-shadow:inset 0 -2px 0 rgba(0,0,0,.15),0 0 10px rgba(255,217,113,.45);
+  color:#8A5A1F;font-weight:900;font-size:19px;font-family:'Georgia',serif;animation:coinSpin 2.4s ease-in-out infinite;}
+@keyframes coinSpin{0%,60%,100%{transform:rotateY(0);}80%{transform:rotateY(180deg);}}
+.hud-coin-val{font-size:22px;font-weight:800;color:#FFD971;font-family:'Georgia','Noto Serif TC',serif;line-height:1.1;}
+.hud-coin-val small{font-size:12px;color:rgba(255,244,214,.6);font-weight:600;}
+.hud-badge-row{display:flex;gap:6px;flex-wrap:wrap;}
+.hud-badge{width:46px;padding:5px 0 3px;border-radius:10px;text-align:center;background:rgba(0,0,0,.25);border:1px solid rgba(255,233,168,.15);filter:grayscale(1);opacity:.6;cursor:help;transition:transform .2s;}
+.hud-badge:not(.on) span{opacity:.75;}
+.hud-badge span{display:block;font-size:18px;line-height:1.1;}
+.hud-badge small{display:block;font-size:9.5px;color:#FFF4D6;margin-top:2px;}
+.hud-badge.on{filter:none;opacity:1;background:linear-gradient(180deg,rgba(255,217,113,.3),rgba(214,155,71,.15));border-color:#FFD971;box-shadow:0 0 10px rgba(255,217,113,.35);}
+.hud-badge:hover{transform:translateY(-3px) scale(1.06);}
+.page.entering .hud-badge.on{animation:badgePop .5s cubic-bezier(.2,.9,.3,1.5) both;}
+.page.entering .hud-badge.on:nth-child(2){animation-delay:.08s;}
+.page.entering .hud-badge.on:nth-child(3){animation-delay:.16s;}
+.page.entering .hud-badge.on:nth-child(4){animation-delay:.24s;}
+.page.entering .hud-badge.on:nth-child(5){animation-delay:.32s;}
+@keyframes badgePop{0%{transform:scale(0) rotate(-20deg);}100%{transform:none;}}
+.page.entering .hud{animation:riseIn .5s cubic-bezier(.2,.8,.2,1) both;}
+@media (max-width:1250px) and (min-width:901px){
+  .hud{grid-template-columns:1fr 1fr;row-gap:12px;}
+  .hud-badges{grid-column:1 / -1;border-left:none;padding-left:0;border-top:1px solid rgba(255,233,168,.16);padding-top:12px;}
+  .hud-badge{flex:1;min-width:0;width:auto;}
+}
+@media (max-width:900px){
+  .hud{grid-template-columns:1fr;gap:12px;}
+  .hud-coins,.hud-badges{border-left:none;padding-left:0;border-top:1px solid rgba(255,233,168,.16);padding-top:12px;}
+  .hud-badge{flex:1;min-width:0;width:auto;}
+}
+/* 📋 帶看注意事項・費用規則 */
+.vr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+.vr-item{display:flex;gap:12px;align-items:flex-start;padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--surface2);}
+.vr-item.rent{border-left:4px solid var(--accent);}
+.vr-item.elec{border-left:4px solid var(--warning);}
+.vr-item.water{border-left:4px solid #4FB3A9;}
+.vr-ico{width:38px;height:38px;flex-shrink:0;border-radius:10px;background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:19px;box-shadow:0 1px 3px rgba(93,70,49,.08);}
+.vr-title{font-size:14px;font-weight:800;color:var(--text);margin-bottom:4px;}
+.vr-rate{display:inline-block;font-size:12px;font-weight:700;color:#8A5A1F;background:#FFF1C9;border:1px solid #F0D58A;padding:1px 8px;border-radius:99px;vertical-align:1px;}
+.vr-text{font-size:12.5px;color:var(--text2);line-height:1.7;}
+.vr-text b{color:var(--text);}
+.vr-example{margin-top:12px;padding:10px 14px;border-radius:10px;background:var(--primary-light,#EBF0E5);display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:12.5px;}
+.vr-ex-label{font-weight:800;color:var(--primary-dark,#3A4F36);}
+.vr-ex-calc{color:var(--text2);}
+.vr-ex-calc b{color:var(--primary-dark,#3A4F36);font-size:13.5px;}
+.vr-secs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;}
+.vr-sec{padding:12px 14px;border:1.5px dashed var(--border);border-radius:12px;background:var(--surface);min-width:0;}
+.vr-sec.rules{border-color:#E3C9A8;background:linear-gradient(180deg,#FFFAF0,var(--surface));}
+.vr-sec.nearby{border-color:#BFDCD6;background:linear-gradient(180deg,#F2FAF8,var(--surface));}
+.vr-sec.editing{border-style:solid;border-color:var(--primary);box-shadow:0 0 0 3px rgba(79,104,73,.12);}
+.vr-sec-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;}
+.vr-sec-head .vr-title{margin-bottom:0;}
+.vr-list{margin:6px 0 0 18px;font-size:13px;color:var(--text);line-height:1.8;}
+.vr-list a{color:var(--primary);word-break:break-all;}
+.vr-empty{font-size:12.5px;color:var(--text3);margin-top:6px;}
+.vr-hint{font-size:11px;color:var(--text3);margin-top:4px;}
+@media (max-width:1100px){.vr-secs{grid-template-columns:1fr;}}
+.vr-foot{margin-top:10px;font-size:11px;color:var(--text3);}
+@media (max-width:1100px){.vr-grid{grid-template-columns:1fr;}}
+/* 📍 附近生活機能（自動） */
+.nb-empty{margin-top:8px;}
+.nb-form{margin:8px 0 10px;padding:10px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);}
+.nb-form-btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;}
+.nb-msg{font-size:12px;color:var(--text3);margin-top:6px;display:flex;align-items:center;gap:6px;}
+.nb-spin{width:12px;height:12px;border:2px solid var(--border);border-top-color:var(--primary);border-radius:50%;display:inline-block;animation:nbSpin .8s linear infinite;}
+@keyframes nbSpin{to{transform:rotate(360deg);}}
+.nb-auto{margin:6px 0 8px;}
+.nb-loc{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--text2);flex-wrap:wrap;}
+.nb-loc > span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%;}
+.nb-loc-btns{display:flex;gap:10px;flex-shrink:0;}
+.nb-link{background:none;border:none;color:var(--primary);font-size:12px;cursor:pointer;padding:0;font-family:inherit;}
+.nb-link:hover{text-decoration:underline;}
+.nb-list{margin-top:8px;display:flex;flex-direction:column;gap:4px;}
+.nb-item{display:grid;grid-template-columns:22px 84px minmax(0,1fr) auto;align-items:center;gap:6px;font-size:12.5px;padding:5px 8px;border-radius:8px;background:rgba(255,255,255,.7);border:1px solid #DCEDE9;}
+.nb-ico{text-align:center;}
+.nb-cat{color:var(--text2);font-weight:600;font-size:12px;}
+.nb-name{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.nb-dist{font-size:11.5px;font-weight:700;color:#2F7F74;background:#E3F4F1;padding:1px 7px;border-radius:99px;white-space:nowrap;}
+.nb-num{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;color:#fff;font-size:10.5px;font-weight:800;box-shadow:0 1px 0 rgba(0,0,0,.15);}
+.nb-item{grid-template-columns:22px 104px minmax(0,1fr) auto;}
+.nb-map{margin-top:8px;border-radius:14px;overflow:hidden;border:1px solid #E8E0D0;background:#F7F3EA;position:relative;}
+.nb-map svg{display:block;width:100%;height:auto;}
+.nb-map-note{position:absolute;right:8px;bottom:6px;font-size:10px;color:#9a907e;background:rgba(255,255,255,.75);padding:1px 6px;border-radius:6px;}
+.page.entering .nb-map .nbm-pin{animation:popIn .45s cubic-bezier(.34,1.56,.64,1) both;animation-delay:calc(.25s + var(--i)*60ms);transform-box:fill-box;transform-origin:50% 100%;}
+.vr-secs > .vr-sec.nearby:has(.nb-map){grid-column:1/-1;order:-1;}
+.vr-sec.nearby{container-type:inline-size;}
+@container (min-width:720px){
+  .nb-auto:has(.nb-map){display:grid;grid-template-columns:minmax(0,1.55fr) minmax(260px,1fr);column-gap:14px;align-items:start;}
+  .nb-auto:has(.nb-map) > :not(.nb-map):not(.nb-list){grid-column:1/-1;}
+  .nb-auto:has(.nb-map) > .nb-map{grid-column:1;grid-row:span 2;}
+  .nb-auto:has(.nb-map) > .nb-list{grid-column:2;}
+}
+.nb-src{font-size:10.5px;color:var(--text3);margin-top:6px;}
+/* 最近抄表：改成小方塊排列 */
+.meter-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.meter-chip{display:flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--border);border-radius:10px;background:var(--surface2);font-size:13px;}
+.meter-chip b{font-size:12.5px;color:var(--text2);min-width:44px;}
+.meter-chip span{color:var(--text);font-weight:600;}
+.meter-chip.empty span{color:var(--text3);font-weight:400;}
+.page.entering .meter-chip{animation:riseIn .35s ease both;animation-delay:.3s;}
+/* 小房子卡片：房子置中放大 */
+#buildingViz{display:flex;flex-direction:column;align-items:center;justify-content:center;}
+#buildingViz > svg{max-width:340px!important;}
+
+/* 收租金幣噴發 */
+.coin-burst{position:fixed;left:50%;top:45%;z-index:10000;pointer-events:none;}
+.coin-plus{position:absolute;left:0;top:0;transform:translate(-50%,-50%);font-size:34px;font-weight:900;color:#D69B47;font-family:'Georgia','Noto Serif TC',serif;
+  text-shadow:0 2px 0 #fff,0 0 12px rgba(255,217,113,.9);white-space:nowrap;animation:plusUp 1.5s cubic-bezier(.2,.8,.2,1) forwards;}
+@keyframes plusUp{0%{opacity:0;transform:translate(-50%,-20%) scale(.5);}20%{opacity:1;transform:translate(-50%,-50%) scale(1.15);}70%{opacity:1;transform:translate(-50%,-90%) scale(1);}100%{opacity:0;transform:translate(-50%,-140%);}}
+.coin-fly{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:900;color:#8A5A1F;font-family:Georgia,serif;background:radial-gradient(circle at 35% 30%,#FFF1B8 0%,#FFD971 35%,#D69B47 100%);border:2px solid #B9822F;box-shadow:0 0 8px rgba(255,217,113,.7);animation:coinFly 1.1s cubic-bezier(.2,.7,.4,1) both;}
+@keyframes coinFly{0%{transform:translate(-50%,-50%) scale(.3);opacity:1;}60%{opacity:1;}100%{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y) + 60px)) scale(1) rotate(360deg);opacity:0;}}
+.level-up{position:fixed;inset:0;z-index:10001;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,rgba(255,217,113,.35),transparent 60%);animation:fadeIn .3s ease, toastOut .5s ease 2.3s forwards;}
+.lu-big{font-size:52px;font-weight:900;color:#FFD971;letter-spacing:.06em;text-shadow:0 3px 0 #B4654A,0 0 20px rgba(255,217,113,.9);animation:popIn .5s cubic-bezier(.2,.9,.3,1.6);}
+.lu-title{margin-top:8px;font-size:18px;font-weight:800;color:#5D4631;background:#FFF4D6;padding:6px 16px;border-radius:99px;border:2px solid #C9A23E;animation:popIn .5s .15s cubic-bezier(.2,.9,.3,1.4) both;}
+
+/* 小房子：天空、星星、雲、提醒泡泡 */
+@keyframes twinkle{0%,100%{opacity:.25;}50%{opacity:1;}}
+@keyframes cloudDrift{from{transform:translateX(-80px);}to{transform:translateX(260px);}}
+@keyframes sunGlow{0%,100%{opacity:.9;}50%{opacity:1;filter:drop-shadow(0 0 6px #FFD971);}}
+@keyframes bubbleBob{0%,100%{transform:translateY(0);}50%{transform:translateY(-2px);}}
+.star{animation:twinkle 2.2s ease-in-out infinite;}
+.cloud{animation:cloudDrift 40s linear infinite;}
+.sun{animation:sunGlow 3s ease-in-out infinite;}
+.wbubble{animation:bubbleBob 1.6s ease-in-out infinite;}
+.bld-night .bwin.lit > rect:first-child{filter:drop-shadow(0 0 3px rgba(255,217,113,.9));}
+.bld-night .smoke{fill:#6B6F8E;}
+/* 尊重「減少動態效果」系統設定 */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;}
+  .smoke{display:none;}
+}
 
 /* Settings card */
 .settings-group{margin-bottom:20px;}
@@ -348,7 +609,10 @@ textarea{resize:vertical;min-height:72px;}
   .content{padding:14px 12px;}
 
   /* Cards */
-  .card-header{padding:12px 14px;flex-direction:column;align-items:stretch;gap:8px;}
+  .card-header{padding:12px 14px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;}
+  .card-header > h3{flex:1 1 100%;}
+  .stats-grid.auto{grid-template-columns:repeat(2,1fr);}
+  .stats-grid.auto > :last-child:nth-child(odd){grid-column:1 / -1;}
   .card-header h3{font-size:13px;}
   .card-body{padding:14px;}
 
@@ -491,6 +755,7 @@ textarea{resize:vertical;min-height:72px;}
       <div id="contractAlerts"></div>
       <div id="cleaningChipHolder"></div>
       <div id="payReminderHolder"></div>
+      <div id="landlordHud"></div>
       <div class="stats-grid" id="statsGrid"></div>
       <div class="grid-2" style="margin-bottom:18px">
         <div class="card">
@@ -630,7 +895,7 @@ textarea{resize:vertical;min-height:72px;}
     <!-- Expenses -->
     <div id="page-expenses" class="page">
       <!-- Stats bar -->
-      <div class="stats-grid" id="expenseStats" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;"></div>
+      <div class="stats-grid auto" id="expenseStats" style="margin-bottom:16px;"></div>
       <div class="card">
         <div class="card-header">
           <h3>💸 支出紀錄</h3>
@@ -681,7 +946,7 @@ textarea{resize:vertical;min-height:72px;}
         </div>
       </div>
       <!-- Month stats -->
-      <div class="stats-grid" id="pcStats" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px;"></div>
+      <div class="stats-grid auto" id="pcStats" style="margin-bottom:16px;"></div>
       <!-- Records -->
       <div class="card">
         <div class="card-header">
@@ -755,7 +1020,7 @@ textarea{resize:vertical;min-height:72px;}
             <button class="btn btn-secondary btn-sm" onclick="copyNotice()">📋 複製</button>
           </div>
           <div class="card-body">
-            <div class="notice-box" id="noticeContent">請先選擇左側房間…</div>
+            <div class="notice-box" id="noticeContent">請先選擇房間…</div>
           </div>
         </div>
       </div>
@@ -785,7 +1050,17 @@ textarea{resize:vertical;min-height:72px;}
     <!-- Viewings -->
     <div id="page-viewings" class="page">
       <!-- Stats bar -->
-      <div class="stats-grid" id="viewingStats" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;"></div>
+      <div class="stats-grid auto" id="viewingStats" style="margin-bottom:16px;"></div>
+      <!-- 帶看注意事項：費用規則 -->
+      <div class="card vw-rules" style="margin-bottom:16px">
+        <div class="card-header">
+          <h3>📋 帶看注意事項</h3>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button class="btn btn-primary btn-sm" onclick="copyVwRules()">📋 複製給房客</button>
+          </div>
+        </div>
+        <div class="card-body" id="viewingRules"></div>
+      </div>
       <div class="card">
         <div class="card-header">
           <h3>👀 帶看紀錄</h3>
@@ -1405,6 +1680,7 @@ function saveToCloud(field){
 }
 function rerenderCurrent(){
   const cur=document.querySelector('.page.active')?.id?.replace('page-','');
+  document.querySelectorAll('.page.entering').forEach(p=>p.classList.remove('entering'));
   updateSidebar();
   if(cur==='overview') renderOverview();
   else if(cur==='rooms') renderRoomsTable();
@@ -1578,7 +1854,43 @@ function showPage(name){
   if(name==='expenses')  renderExpensesPage();
   if(name==='pettycash') renderPettyCashPage();
   if(name==='settings')  renderSettingsPage();
+  animateEnter(name);
   window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── 動畫：進入頁面時播放一次（背景同步重繪時不重播）──
+const REDUCE_MOTION=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateEnter(name){
+  const p=document.getElementById('page-'+name); if(!p) return;
+  p.classList.remove('entering'); void p.offsetWidth; p.classList.add('entering');
+  clearTimeout(p._enterT); p._enterT=setTimeout(()=>p.classList.remove('entering'),2500);
+  if(name==='overview') countUpStats(p);
+}
+function countUpStats(root){
+  if(REDUCE_MOTION) return;
+  root.querySelectorAll('.stat-value').forEach(el=>{
+    const tn=el.firstChild; if(!tn||tn.nodeType!==3) return;
+    const target=parseInt(tn.nodeValue,10); if(!(target>0)) return;
+    const t0=performance.now(), dur=800;
+    tn.nodeValue='0';
+    (function step(now){
+      if(!tn.isConnected) return;
+      const k=Math.min(1,(now-t0)/dur);
+      tn.nodeValue=String(Math.round(target*(1-Math.pow(1-k,3))));
+      if(k<1) requestAnimationFrame(step);
+    })(t0);
+  });
+  // 金幣數字（有千分位）
+  root.querySelectorAll('[data-count]').forEach(el=>{
+    const target=Number(el.dataset.count)||0; if(target<=0) return;
+    const t0=performance.now(), dur=1100;
+    (function step(now){
+      if(!el.isConnected) return;
+      const k=Math.min(1,(now-t0)/dur);
+      el.textContent=Math.round(target*(1-Math.pow(1-k,3))).toLocaleString();
+      if(k<1) requestAnimationFrame(step);
+    })(t0);
+  });
 }
 function toggleSidebar(){
   document.getElementById('sidebar').classList.toggle('open');
@@ -1681,6 +1993,9 @@ function renderOverview(){
     <span class="cc-arrow">→</span></div>`;
   document.getElementById('payReminderHolder').innerHTML=payChip;
 
+  // 🎮 房東狀態列
+  renderLandlordHud({total,occ,cleaning,vacant,key,pays,unpaid,expired,overdueCount:overdueList.length});
+
   document.getElementById('statsGrid').innerHTML=`
     <div class="stat-card blue"><div class="stat-top"><div><div class="stat-label">總房間數</div><div class="stat-value">${total}</div></div><div class="stat-icon">🏢</div></div><div class="stat-sub">套房</div></div>
     <div class="stat-card green"><div class="stat-top"><div><div class="stat-label">已出租</div><div class="stat-value">${occ.length}</div></div><div class="stat-icon">✅</div></div><div class="stat-sub">入住率 ${Math.round(occ.length/total*100)}%</div><div class="prog-wrap"><div class="prog-fill" style="width:${Math.round(occ.length/total*100)}%;background:var(--success)"></div></div></div>
@@ -1724,17 +2039,156 @@ function renderOverview(){
   let mHtml='<div class="empty-state"><div class="es-icon">⚡</div><p>尚無抄表紀錄</p></div>';
   if(lk){
     const y=lk.slice(0,4),mo=parseInt(lk.slice(4));
-    mHtml=`<p style="font-size:12px;color:var(--text3);margin-bottom:10px;font-weight:600">${y}年${mo}月</p>`;
-    mHtml+=Object.entries(meters[lk]).slice(0,8).map(([id,v])=>{
+    mHtml=`<p style="font-size:12px;color:var(--text3);margin-bottom:10px;font-weight:600">${y}年${mo}月</p><div class="meter-grid">`;
+    mHtml+=Object.entries(meters[lk]).map(([id,v])=>{
       const mc=ri(id).meterCount||1;
-      const vals=Array.from({length:mc},(_,i)=>v[`e${i+1}`]!==undefined&&v[`e${i+1}`]!==''?v[`e${i+1}`]+'度':'—').join(' / ');
-      return `<div class="info-row"><div class="info-key">${id}</div><div class="info-val">⚡ ${vals}</div></div>`;
-    }).join('');
+      const arr=Array.from({length:mc},(_,i)=>v[`e${i+1}`]!==undefined&&v[`e${i+1}`]!==''?v[`e${i+1}`]+'度':null);
+      const has=arr.some(Boolean);
+      return `<div class="meter-chip${has?'':' empty'}"><b>${id}</b><span>${has?'⚡ '+arr.map(x=>x||'—').join(' / '):'尚未抄表'}</span></div>`;
+    }).join('')+'</div>';
   }
   document.getElementById('overviewMeter').innerHTML=mHtml;
 
   // ── Building visualization ──
   renderBuilding();
+}
+
+// ══════════ 🎮 房東遊戲：等級、金幣、成就 ══════════
+const LANDLORD_LEVELS=[
+  [0,'新手房東','🧑'],[12,'見習房東','🧑‍💼'],[36,'稱職房東','🏠'],[72,'資深房東','🏘️'],
+  [120,'金牌房東','🏅'],[200,'傳奇包租公','👑'],[320,'城堡大地主','🏰'],
+];
+// 經驗值＝歷來每一筆「已繳」的房租（一間房一個月＝1 XP）
+function landlordXP(){
+  let xp=0;
+  Object.values(payments).forEach(mo=>Object.values(mo||{}).forEach(p=>{if(p&&p.status==='paid')xp++;}));
+  return xp;
+}
+function landlordLevel(xp){
+  let lv=0; LANDLORD_LEVELS.forEach((l,i)=>{if(xp>=l[0])lv=i;});
+  const cur=LANDLORD_LEVELS[lv], next=LANDLORD_LEVELS[lv+1];
+  return {lv:lv+1,title:cur[1],icon:cur[2],from:cur[0],to:next?next[0]:null,nextTitle:next?next[1]:null};
+}
+function renderLandlordHud(s){
+  const el=document.getElementById('landlordHud'); if(!el) return;
+  const xp=landlordXP(), L=landlordLevel(xp);
+  const pct=L.to?Math.round((xp-L.from)/(L.to-L.from)*100):100;
+  // 本月金幣：已收 / 應收
+  let due=0, got=0;
+  s.occ.forEach(r=>{
+    const t=calcTotal(r.id,s.key), p=s.pays[r.id]||{};
+    due+=t;
+    if(p.status==='paid') got+=Number(p.amount)||t;
+    else if(p.status==='partial') got+=Number(p.amount)||0;
+  });
+  const coinPct=due?Math.min(100,Math.round(got/due*100)):0;
+  const mo=parseInt(s.key.slice(4));
+  const badges=[
+    ['🏠','滿租',s.vacant===0&&s.cleaning.length===0,'所有房間都租出去'],
+    ['💯','全收齊',s.occ.length>0&&s.unpaid===0,'本月房租全部收齊'],
+    ['⏱️','零逾期',s.overdueCount===0,'沒有逾期未繳'],
+    ['📜','合約OK',s.expired.length===0,'沒有過期的合約'],
+    ['✨','全打掃',s.cleaning.length===0,'沒有待清潔的房間'],
+  ];
+  const unlocked=badges.filter(b=>b[2]).length;
+  el.innerHTML=`<div class="hud">
+    <div class="hud-player">
+      <div class="hud-avatar">${L.icon}<span class="hud-lv">Lv.${L.lv}</span></div>
+      <div class="hud-info">
+        <div class="hud-title">${L.title}</div>
+        <div class="hud-bar"><div class="hud-bar-fill xp" style="width:${pct}%"></div></div>
+        <div class="hud-sub">${L.to?`XP ${xp} / ${L.to}　再收 <b>${L.to-xp}</b> 次租就升「${L.nextTitle}」`:`XP ${xp}　已達最高等級！`}</div>
+      </div>
+    </div>
+    <div class="hud-coins">
+      <div class="hud-coin-ico">$</div>
+      <div class="hud-info">
+        <div class="hud-label">${mo}月 收租金幣</div>
+        <div class="hud-coin-val">$<span data-count="${got}">${got.toLocaleString()}</span><small> / ${due.toLocaleString()}</small></div>
+        <div class="hud-bar"><div class="hud-bar-fill gold" style="width:${coinPct}%"></div></div>
+      </div>
+    </div>
+    <div class="hud-badges">
+      <div class="hud-label">本月成就 ${unlocked}/${badges.length}</div>
+      <div class="hud-badge-row">${badges.map(b=>`<div class="hud-badge ${b[2]?'on':''}" title="${b[3]}${b[2]?'（已達成）':'（未達成）'}"><span>${b[0]}</span><small>${b[1]}</small></div>`).join('')}</div>
+    </div>
+  </div>`;
+}
+// 收到租金：金幣噴出來＋升級提示
+function coinBurst(amount,levelBefore){
+  if(REDUCE_MOTION){ return; }
+  const box=document.createElement('div'); box.className='coin-burst';
+  let h=`<div class="coin-plus">+$${Number(amount||0).toLocaleString()}</div>`;
+  for(let i=0;i<10;i++){
+    const ang=(Math.PI*2*i/10)+(Math.random()-.5)*.5, dist=70+Math.random()*60;
+    h+=`<span class="coin-fly" style="--x:${Math.cos(ang)*dist}px;--y:${Math.sin(ang)*dist-50}px;animation-delay:${i*25}ms">$</span>`;
+  }
+  box.innerHTML=h; document.body.appendChild(box);
+  setTimeout(()=>box.remove(),1600);
+  const L=landlordLevel(landlordXP());
+  if(levelBefore&&L.lv>levelBefore){
+    const up=document.createElement('div'); up.className='level-up';
+    up.innerHTML=`<div class="lu-big">LEVEL UP!</div><div class="lu-title">${L.icon} 升級為「${L.title}」</div>`;
+    document.body.appendChild(up); setTimeout(()=>up.remove(),2800);
+  }
+}
+
+// ── 小房子：遊戲風小角色 ──
+const CHAR_SHIRTS=['#E07A5F','#3D8BCB','#7CA868','#E9B949','#B07CC6','#4FB3A9','#E58FB0','#F08A3C'];
+const CHAR_HAIRS=['#3D2F1F','#6B4226','#1F1A17','#B5651D','#8C6F4F','#E3C16F'];
+const CHAR_SKINS=['#FFD9B8','#F6C9A0','#EDB98A'];
+const CHAR_PANTS=['#4A5A78','#5D4631','#3F4A3C','#6E5A86'];
+function strHash(s){let h=0;for(const ch of String(s))h=(h*31+ch.charCodeAt(0))>>>0;return h;}
+// 畫一個 Q 版小角色（原點＝腳底中心，面向右邊）
+function charSvg(seed){
+  const mix=k=>{let x=(seed^(k*0x9E3779B1))>>>0;x=Math.imul(x^(x>>>16),0x45D9F3B)>>>0;return (x^(x>>>16))>>>0;};
+  const shirt=CHAR_SHIRTS[mix(1)%CHAR_SHIRTS.length], hair=CHAR_HAIRS[mix(2)%CHAR_HAIRS.length];
+  const skin=CHAR_SKINS[mix(3)%CHAR_SKINS.length], pants=CHAR_PANTS[mix(4)%CHAR_PANTS.length];
+  const longHair=mix(5)%2===0;
+  return `
+    <line class="leg leg-a" x1="-.8" y1="-4.2" x2="-.8" y2="0" stroke="${pants}" stroke-width="1.3" stroke-linecap="round"/>
+    <line class="leg leg-b" x1=".8" y1="-4.2" x2=".8" y2="0" stroke="${pants}" stroke-width="1.3" stroke-linecap="round"/>
+    <line x1="-1.9" y1="-7.9" x2="-2.5" y2="-4.8" stroke="${skin}" stroke-width="1.1" stroke-linecap="round"/>
+    <rect x="-2.1" y="-8.6" width="4.2" height="5" rx="1.4" fill="${shirt}"/>
+    <line class="arm" x1="1.9" y1="-7.9" x2="2.5" y2="-4.8" stroke="${skin}" stroke-width="1.1" stroke-linecap="round"/>
+    ${longHair?`<rect x="-3.1" y="-12.4" width="1.6" height="5.6" rx=".8" fill="${hair}"/><rect x="1.5" y="-12.4" width="1.6" height="5.6" rx=".8" fill="${hair}"/>`:''}
+    <circle cx="0" cy="-10.9" r="2.6" fill="${skin}"/>
+    <path d="M-2.7,-10.6 Q-2.8,-13.9 0,-13.8 Q2.8,-13.9 2.7,-10.9 Q1.2,-12.2 -2.7,-10.6Z" fill="${hair}"/>
+    <circle cx="-.5" cy="-10.6" r=".38" fill="#2B211A"/><circle cx="1.3" cy="-10.6" r=".38" fill="#2B211A"/>
+    <circle cx="-1.3" cy="-9.8" r=".55" fill="#F49A93" opacity=".6"/><circle cx="2" cy="-9.8" r=".55" fill="#F49A93" opacity=".6"/>`;
+}
+// 有人住的窗戶裡：角色走過去 → 停下來揮手 → 轉身走回來
+function windowWalkers(roomId,wx,wy,winW,winH,people,idx){
+  const cid='wclip'+safeId(roomId);
+  const n=Math.min(2,Math.max(1,Number(people)||1));
+  let s=`<clipPath id="${cid}"><rect x="${wx+1}" y="${wy+1}" width="${winW-2}" height="${winH-2}"/></clipPath><g clip-path="url(#${cid})" style="pointer-events:none">`;
+  for(let k=0;k<n;k++){
+    const fromRight=k===1;
+    const x0=fromRight?wx+winW-4:wx+4;      // 起點（腳底中心）
+    const dist=(winW-8)*(fromRight?-1:1);   // 走多遠
+    const foot=wy+winH-1.2;
+    const dur=(6+((idx*7+k*3)%5)).toFixed(1); // 每間節奏不同
+    const delay=(-((idx*1.3+k*2.1)%6)).toFixed(1);
+    const seed=strHash(roomId+'#'+k);
+    s+=`<g class="walker" style="--dist:${dist}px;--wd:${dur}s;--wdl:${delay}s">
+      <g transform="translate(${x0},${foot})">
+        <g class="walker-flip ${fromRight?'rev':''}"><g class="walker-bob">${charSvg(seed)}</g></g>
+      </g>
+    </g>`;
+  }
+  return s+'</g>';
+}
+// 街上的路人
+function streetWalkers(W,groundY){
+  let s='';
+  [[0,17,0,false],[1,23,-9,true],[2,29,-19,false]].forEach(([i,dur,delay,rev])=>{
+    s+=`<g class="street-walker ${rev?'rev':''}" style="animation-duration:${dur}s;animation-delay:${delay}s;pointer-events:none">
+      <g transform="translate(0,${groundY+11+i*2}) scale(1.25)">
+        <g class="walker-flip-static ${rev?'rev':''}"><g class="walker-bob">${charSvg(strHash('street'+i)+i*97)}</g></g>
+      </g>
+    </g>`;
+  });
+  return s;
 }
 
 function renderBuilding(){
@@ -1744,13 +2198,32 @@ function renderBuilding(){
   const buildingH=floors.length*(floorH+gap);
   const roofH=28;
   const totalH=buildingH+roofH+storefrontH+16;
-  let svg=`<svg viewBox="0 0 ${W} ${totalH+24}" width="100%" style="max-width:280px;display:block;margin:6px auto 4px">`;
+  // 🌤️ 依現在時間變換天空：白天 / 黃昏 / 夜晚
+  const hr=new Date().getHours();
+  const sky=hr>=6&&hr<16?'day':(hr>=16&&hr<19?'dusk':'night');
+  const SKY={day:['#BFE0F2','#F6F1E4'],dusk:['#F2B98C','#FBE6CB'],night:['#232C48','#4B4F70']}[sky];
+  const pays=payments[ym(curY,curM)]||{};
+  let svg=`<svg class="bld bld-${sky}" viewBox="0 0 ${W} ${totalH+24}" width="100%" style="max-width:340px;display:block;margin:6px auto 4px">`;
+  svg+=`<defs><linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${SKY[0]}"/><stop offset="1" stop-color="${SKY[1]}"/></linearGradient></defs>`;
+  svg+=`<rect x="0" y="0" width="${W}" height="${totalH+8}" fill="url(#skyGrad)" rx="8"/>`;
+  if(sky==='night'){
+    svg+=`<circle cx="200" cy="22" r="9" fill="#FFF3C4"/><circle cx="204" cy="19" r="8" fill="${SKY[0]}"/>`;
+    [[18,14],[52,30],[80,10],[160,12],[224,48],[12,70],[228,110],[30,140]].forEach(([x,y],i)=>{
+      svg+=`<circle class="star" cx="${x}" cy="${y}" r="${i%3?0.9:1.3}" fill="#FFF8DC" style="animation-delay:${(i*0.37).toFixed(2)}s"/>`;
+    });
+  }else{
+    svg+=`<circle class="sun" cx="${sky==='day'?205:22}" cy="${sky==='day'?24:40}" r="10" fill="${sky==='day'?'#FFD971':'#F59E5B'}"/>`;
+    svg+=`<g class="cloud" style="animation-duration:38s"><ellipse cx="40" cy="22" rx="14" ry="5" fill="#fff" opacity=".85"/><ellipse cx="50" cy="18" rx="9" ry="6" fill="#fff" opacity=".85"/></g>`;
+    svg+=`<g class="cloud" style="animation-duration:52s;animation-delay:-20s"><ellipse cx="150" cy="40" rx="12" ry="4" fill="#fff" opacity=".7"/><ellipse cx="158" cy="37" rx="7" ry="5" fill="#fff" opacity=".7"/></g>`;
+  }
   // Sky/ground
   svg+=`<rect x="0" y="${totalH+4}" width="${W}" height="20" fill="#D6CFB8" rx="2"/>`;
   // Roof
   const roofStartY=12;
   svg+=`<path d="M 30 ${roofStartY+roofH} L ${W/2} ${roofStartY} L ${W-30} ${roofStartY+roofH} Z" fill="#B4654A" stroke="#8A4D38" stroke-width="1.5" stroke-linejoin="round"/>`;
+  svg+=`<g><circle class="smoke" cx="${W-65}" cy="${roofStartY}" r="3.5" fill="#CFC6B4"/><circle class="smoke" cx="${W-65}" cy="${roofStartY}" r="3.5" fill="#CFC6B4"/><circle class="smoke" cx="${W-65}" cy="${roofStartY}" r="3.5" fill="#CFC6B4"/></g>`;
   svg+=`<rect x="${W-70}" y="${roofStartY+4}" width="10" height="14" fill="#8A4D38"/>`;
+  let winIdx=0;
   // Building body
   const bodyY=roofStartY+roofH;
   svg+=`<rect x="35" y="${bodyY}" width="${W-70}" height="${buildingH}" fill="#FBF8F1" stroke="#A89A7E" stroke-width="1.2"/>`;
@@ -1780,10 +2253,11 @@ function renderBuilding(){
       }
       const wx=startX+i*(winW+winGap);
       const wy=y+(floorH-winH)/2;
-      svg+=`<g style="cursor:pointer" onclick="openRoomModal('${r.id}')">
+      svg+=`<g class="bwin${occ?' lit':''}" style="--i:${winIdx++}" onclick="openRoomModal('${r.id}')">
         <rect x="${wx}" y="${wy}" width="${winW}" height="${winH}" fill="${fill}" stroke="${stroke}" stroke-width="1.2" rx="1"/>
+        ${occ&&!cln?windowWalkers(r.id,wx,wy,winW,winH,info.people||1,winIdx):''}
         <line x1="${wx+winW/2}" y1="${wy}" x2="${wx+winW/2}" y2="${wy+winH}" stroke="${stroke}" stroke-width=".8"/>
-        <line x1="${wx}" y1="${wy+winH/2}" x2="${wx+winW}" y2="${wy+winH/2}" stroke="${stroke}" stroke-width=".8"/>`;
+        <line x1="${wx}" y1="${wy+winH*0.28}" x2="${wx+winW}" y2="${wy+winH*0.28}" stroke="${stroke}" stroke-width=".8"/>`;
       if(cln){
         // 小掃把圖示 + 泡泡星光
         svg+=`<g transform="translate(${wx+winW/2-4},${wy+winH/2-5})">
@@ -1794,6 +2268,22 @@ function renderBuilding(){
           <line x1="4.5" y1="5.5" x2="4.7" y2="7.5" stroke="#8C6F4F" stroke-width=".25"/>
         </g>
         <text x="${wx+winW-4}" y="${wy+4}" font-size="4.5" fill="#4F6849">✨</text>`;
+      }
+      // 💬 窗戶上的提醒泡泡（像遊戲裡角色頭上的驚嘆號）
+      if(occ){
+        const ps=pays[r.id]||{};
+        let bub=null;
+        if(d!==null&&d<0) bub=['❗','#F4B5B3'];
+        else if(ps.status!=='paid') bub=['💰','#FFF6D0'];
+        else if(d!==null&&d<=30) bub=['⏰','#FCE7B0'];
+        if(bub){
+          const bx=wx+winW/2;
+          svg+=`<g class="wbubble" style="animation-delay:${(winIdx*0.23%1.6).toFixed(2)}s">
+            <path d="M ${bx-1.6} ${wy-2.6} L ${bx} ${wy-0.6} L ${bx+1.6} ${wy-2.6} Z" fill="${bub[1]}" stroke="#A89A7E" stroke-width=".4"/>
+            <rect x="${bx-5.5}" y="${wy-11.5}" width="11" height="9" rx="3" fill="${bub[1]}" stroke="#A89A7E" stroke-width=".5"/>
+            <text x="${bx}" y="${wy-4.7}" font-size="6" text-anchor="middle">${bub[0]}</text>
+          </g>`;
+        }
       }
       svg+=`<title>${r.id}${cln?' · 🧹 待清潔':(occ?' · '+(info.tenant||'已出租'):' · 空置')}</title>
       </g>`;
@@ -1826,6 +2316,8 @@ function renderBuilding(){
   svg+=`<circle cx="${dx+18}" cy="${dy+17}" r="1.2" fill="#FFE9A8"/>`;
   // Right small window
   svg+=`<rect x="${W-78}" y="${sfY+24}" width="22" height="20" fill="#D9EFE8" stroke="#7A9B92" stroke-width="1" rx="1"/>`;
+  // 街上路人走過
+  svg+=streetWalkers(W,totalH+4);
 
   svg+=`</svg>`;
   // Legend
@@ -1835,6 +2327,9 @@ function renderBuilding(){
     <span><span style="display:inline-block;width:10px;height:10px;background:#F4B5B3;border:1px solid #B85450;vertical-align:middle;margin-right:3px"></span>已過期</span>
     <span><span style="display:inline-block;width:10px;height:10px;background:#D9EFE8;border:1px solid #7A9B92;vertical-align:middle;margin-right:3px"></span>🧹 待清潔</span>
     <span><span style="display:inline-block;width:10px;height:10px;background:#E8DECC;border:1px solid #A89A7E;vertical-align:middle;margin-right:3px"></span>空置</span>
+  </div>
+  <div style="display:flex;gap:12px;justify-content:center;font-size:11px;color:var(--text3);padding:0 0 10px;flex-wrap:wrap">
+    <span>頭上泡泡：💰 本月未繳</span><span>⏰ 合約快到期</span><span>❗ 合約已過期</span>
   </div>`;
   document.getElementById('buildingViz').innerHTML=svg;
 }
@@ -2275,6 +2770,8 @@ function savePayment(){
   const account=document.getElementById('pmAccount').value.replace(/\D/g,'').slice(0,3);
   const amount=document.getElementById('pmAmount').value;
   const date=document.getElementById('pmDate').value;
+  const wasPaid=(payments[editingPayKey][editingPayRoom]||{}).status==='paid';
+  const lvBefore=landlordLevel(landlordXP()).lv;
   payments[editingPayKey][editingPayRoom]={
     status:status,
     date:date,
@@ -2288,6 +2785,7 @@ function savePayment(){
   // ── 現金收款 → 自動存入零用金（用 linkedPayment 綁定，避免重複）
   syncCashPaymentToPettyCash(editingPayRoom,editingPayKey,status,method,amount,date);
   closePayModal(); renderPaymentsPage(); toast('✓ 繳費狀態已更新');
+  if(status==='paid'&&!wasPaid) coinBurst(amount||calcTotal(editingPayRoom,editingPayKey),lvBefore);
 }
 
 // 將現金繳費自動同步為零用金收入；非現金/未繳則移除連動的紀錄
@@ -2420,7 +2918,523 @@ function updateViewingBadge(){
   badge.textContent=active; badge.style.display=active>0?'inline':'none';
 }
 
+// ── 📋 帶看注意事項：費用規則（電費、水費自動讀取系統設定的費率）＋ 可自己編輯的區塊 ──
+function escHtml(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// 一行文字 → 安全的 HTML，網址自動變成可點的連結
+function linkify(line){return escHtml(line).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');}
+// 可編輯區塊（存在 cfg 裡，會跟著雲端同步）
+const VW_SECTIONS=[
+  {key:'houseRules',  title:'📜 生活公約',    cls:'rules',
+   hint:'例如：\n晚上 10 點後請降低音量\n垃圾請分類，依清運時間丟棄\n公共區域請保持整潔\n禁止室內抽菸\n不可飼養寵物'},
+  {key:'nearby',      title:'📍 附近生活機能', cls:'nearby',
+   hint:'例如：\n🏪 便利商店：走路 2 分鐘\n🛒 超市／市場：\n🚇 捷運／公車站：\n🍜 餐廳小吃：\n🏥 診所／藥局：\n可貼 Google 地圖連結'},
+  {key:'viewingNotes',title:'📝 其他規定',    cls:'other',
+   hint:'例如：\n押金兩個月\n房租請於每月收款日前轉帳\n最短租期一年'},
+];
+let vwEditKey=null;
+function vwRulesData(){
+  const er=Number(cfg.elecRate)||6, wr=Number(cfg.waterRate)||200;
+  const exRent=6000, exKwh=100, exPeople=1;
+  const exTotal=exRent+exKwh*er+exPeople*wr;
+  return {er,wr,exRent,exKwh,exPeople,exTotal};
+}
+// 預設內容＝LINE 官方帳號（租屋須知、周邊生活、繳費資訊、線上報修、緊急聯繫）；按「編輯」存過之後就以自己存的為準
+const VW_DEFAULTS={
+  houseRules:[
+    '公共空間（走廊、樓梯間）嚴禁堆放私人雜物，如鞋櫃、垃圾、快遞箱，以維護逃生動線暢通',
+    '垃圾請配合資源回收與分類',
+    '21:00 後請降低音量（包含電視、音樂、談話聲）',
+    '室內嚴禁高耗能電器（如電暖爐、電磁爐）同時運轉，以免跳電或電線過載',
+    '⚠️ 嚴禁室內抽菸、使用明火或存放易燃危險物品',
+    '聯絡電話變更或有意退租，請至少提前一個月告知房東'
+  ].join('\n'),
+  nearby:[
+    '🚉 湖口火車站：步行約 8 分鐘',
+    '🗺️ Google 地圖導航：https://maps.app.goo.gl/S947jPnnvBV2a2te7',
+    '🚛 垃圾車：17:30～18:30 前方路口（週一、二、四、五、六；週三、週日無服務）',
+    '♻️ 無法配合時，可依湖口鄉「下午定點清運」時間自行前往指定地點'
+  ].join('\n'),
+  viewingNotes:[
+    '房租依合約於每月 1 號、10 號或 15 號前完成匯款',
+    '匯款帳號請參考租約，或私訊 LINE 官方帳號索取',
+    '匯款後請將明細截圖或末五碼傳至 LINE 官方帳號，以便核對',
+    '設備故障：LINE 官方帳號點【線上報修】，依格式填寫並附上照片（服務時間 10:00～19:00）',
+    '緊急狀況（停水停電、漏水、火警、門鎖故障）：24 小時撥打租約上的緊急聯絡電話；火災或重大事故請先撥 119／110',
+    'LINE 官方帳號：@558jkfgd'
+  ].join('\n')
+};
+function vwText(key){return cfg[key]===undefined?(VW_DEFAULTS[key]||''):String(cfg[key]||'');}
+function vwLines(key){return vwText(key).split('\n').map(x=>x.trim()).filter(Boolean);}
+function renderViewingRules(){
+  const el=document.getElementById('viewingRules'); if(!el) return;
+  const d=vwRulesData(), $=n=>'$'+Number(n).toLocaleString();
+  // 編輯中時，背景同步重繪不要蓋掉正在打的字
+  const typing=document.getElementById('vwRulesInput');
+  const typedVal=(vwEditKey&&typing)?typing.value:null;
+  const sections=VW_SECTIONS.map(sec=>{
+    const editing=vwEditKey===sec.key;
+    const lines=vwLines(sec.key);
+    let body;
+    if(editing){
+      const val=typedVal!==null?typedVal:vwText(sec.key);
+      body=`${sec.key==='nearby'?renderNearbyAuto():''}<textarea id="vwRulesInput" rows="7" placeholder="${escHtml(sec.hint)}">${escHtml(val)}</textarea>
+        <div class="vr-hint">一行一條${sec.key==='houseRules'?'　<button class="btn btn-secondary btn-sm" style="margin-left:6px" onclick="fillSuggestedRules()">✨ 填入建議公約</button>':''}${sec.key==='nearby'?'　（這裡可以補充自動找不到的店家）':''}</div>
+        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px">
+          <button class="btn btn-secondary btn-sm" onclick="editVwSection(null)">取消</button>
+          <button class="btn btn-primary btn-sm" onclick="saveVwSection('${sec.key}')">儲存</button>
+        </div>`;
+    }else if(lines.length){
+      body=`${sec.key==='nearby'?renderNearbyAuto():''}<ul class="vr-list">${lines.map(x=>`<li>${linkify(x)}</li>`).join('')}</ul>`;
+    }else if(sec.key==='nearby'){
+      body=renderNearbyAuto();
+    }else{
+      body=`<div class="vr-empty">還沒有填寫，按「✏️ 編輯」新增。${sec.key==='houseRules'?'可以用我們準備好的<a href="#" onclick="editVwSection(\'houseRules\');setTimeout(fillSuggestedRules,30);return false">建議公約</a>再修改。':''}</div>`;
+    }
+    return `<div class="vr-sec ${sec.cls}${editing?' editing':''}">
+      <div class="vr-sec-head"><div class="vr-title">${sec.title}</div>
+        ${editing?'':`<button class="btn btn-secondary btn-sm" onclick="editVwSection('${sec.key}')">✏️ 編輯</button>`}</div>
+      ${body}</div>`;
+  }).join('');
+  el.innerHTML=`
+    <div class="vr-grid">
+      <div class="vr-item rent">
+        <div class="vr-ico">🏠</div>
+        <div><div class="vr-title">房租</div>
+        <div class="vr-text">依各房間月租計算，每月於約定的收款日繳交。</div></div>
+      </div>
+      <div class="vr-item elec">
+        <div class="vr-ico">⚡</div>
+        <div><div class="vr-title">電費　<span class="vr-rate">每度 ${$(d.er)}</span></div>
+        <div class="vr-text">每間房有獨立電表，按實際用電計算：<br><b>（本月度數 − 上月度數）× ${$(d.er)}</b><br>有 2 個以上電表的房間，各電表度數加總計算。收租日前一天抄表。</div></div>
+      </div>
+      <div class="vr-item water">
+        <div class="vr-ico">💧</div>
+        <div><div class="vr-title">水費　<span class="vr-rate">每人每月 ${$(d.wr)}</span></div>
+        <div class="vr-text">依入住人數計算：1 人 ${$(d.wr)}、2 人 ${$(d.wr*2)}。</div></div>
+      </div>
+    </div>
+    <div class="vr-example">
+      <span class="vr-ex-label">🧾 每月應繳 ＝ 房租 ＋ 電費 ＋ 水費</span>
+      <span class="vr-ex-calc">試算：月租 ${$(d.exRent)}、用電 ${d.exKwh} 度、${d.exPeople} 人 → ${$(d.exRent)} ＋ ${$(d.exKwh*d.er)} ＋ ${$(d.exPeople*d.wr)} ＝ <b>${$(d.exTotal)}</b></span>
+    </div>
+    <div class="vr-secs">${sections}</div>
+    <div class="vr-foot">電費、水費費率來自「系統設定」，修改費率後這裡會自動更新。生活公約、生活機能、其他規定會跟著雲端同步。</div>`;
+}
+function editVwSection(key){
+  vwEditKey=key; renderViewingRules();
+  if(key) setTimeout(()=>{const t=document.getElementById('vwRulesInput'); if(t){t.focus(); t.setSelectionRange(t.value.length,t.value.length);}},0);
+}
+function saveVwSection(key){
+  cfg[key]=(document.getElementById('vwRulesInput')?.value||'').split('\n').map(x=>x.trimEnd()).join('\n').trim();
+  sd('rm_cfg',cfg); vwEditKey=null; renderViewingRules();
+  const sec=VW_SECTIONS.find(s=>s.key===key); toast(`✓ ${sec?sec.title:''} 已儲存`);
+}
+function vwRulesPlainText(){
+  const d=vwRulesData(), $=n=>'$'+Number(n).toLocaleString();
+  let t=`【租屋說明】\n\n`;
+  t+=`🏠 房租：依各房間月租，每月於約定的收款日繳交。\n`;
+  t+=`⚡ 電費：每度 ${$(d.er)}，獨立電表按實際用電計算（本月度數 − 上月度數）× ${$(d.er)}。\n`;
+  t+=`💧 水費：每人每月 ${$(d.wr)}，依入住人數計算。\n`;
+  t+=`🧾 每月應繳 ＝ 房租 ＋ 電費 ＋ 水費\n`;
+  t+=`　例：月租 ${$(d.exRent)}、用電 ${d.exKwh} 度、${d.exPeople} 人 → 共 ${$(d.exTotal)}\n`;
+  VW_SECTIONS.forEach(sec=>{
+    let lines=vwLines(sec.key);
+    if(sec.key==='nearby') lines=[...nearbyAutoLines(),...lines];
+    if(lines.length) t+=`\n${sec.title}\n`+lines.map(x=>'・'+x).join('\n')+'\n';
+  });
+  return t;
+}
+function copyVwRules(){
+  const t=vwRulesPlainText();
+  const done=()=>toast('📋 已複製，可以直接貼到 LINE');
+  if(navigator.clipboard&&window.isSecureContext){ navigator.clipboard.writeText(t).then(done).catch(()=>fallbackCopy(t,done)); }
+  else fallbackCopy(t,done);
+}
+function fallbackCopy(t,done){
+  const ta=document.createElement('textarea'); ta.value=t; ta.style.position='fixed'; ta.style.opacity='0';
+  document.body.appendChild(ta); ta.select();
+  try{document.execCommand('copy'); done();}catch{toast('⚠️ 複製失敗，請手動選取文字');}
+  ta.remove();
+}
+
+// ── 📜 建議生活公約（按按鈕才會填進輸入框，要按儲存才會存）──
+const SUGGESTED_RULES=[
+  '晚上 10 點到早上 8 點為安靜時間，請降低音量',
+  '室內及公共區域全面禁菸（含電子菸）',
+  '垃圾請分類，依清運時間丟棄，請勿放在走廊或樓梯間',
+  '走廊、樓梯、頂樓等公共區域請勿堆放私人物品',
+  '為了安全，室內禁止使用明火（瓦斯爐、蠟燭、燒香）',
+  '未經房東同意，不可飼養寵物',
+  '訪客請勿長期留宿；同住人數有變動請先告知（會影響水費）',
+  '進出請隨手關大門，鑰匙、磁扣請勿借給他人',
+  '設備故障請盡快通知房東；人為損壞需照價賠償',
+  '請勿擅自更換門鎖、在牆上釘釘子或改裝房間',
+  '房租、電費、水費請於收款日準時繳交',
+  '退租請於 1 個月前告知，並將房間恢復原狀',
+];
+function fillSuggestedRules(){
+  const t=document.getElementById('vwRulesInput'); if(!t) return;
+  const cur=t.value.trim();
+  if(cur && !confirm('輸入框裡已經有內容，要把建議公約加在後面嗎？')) return;
+  const have=new Set(cur.split('\n').map(x=>x.trim()));
+  const add=SUGGESTED_RULES.filter(x=>!have.has(x));
+  t.value=(cur?cur+'\n':'')+add.join('\n');
+  t.focus(); toast('✨ 已填入建議公約，看過、修改後按「儲存」');
+}
+
+// ── 📍 附近生活機能：定位 → 用 OpenStreetMap 找附近重要店家（每類只留最近的）──
+const NB_CATS=[
+  // key, 圖示, 名稱, 最遠距離(公尺), 顯示幾家
+  ['rail','🚇','捷運／火車站',1000,1],
+  ['bus','🚌','公車站',400,1],
+  ['conv','🏪','便利商店',500,2],
+  ['market','🛒','超市／市場',1000,1],
+  ['med','🏥','診所／醫院',800,1],
+  ['pharm','💊','藥局',600,1],
+  ['bank','🏦','銀行／ATM',800,1],
+  ['post','📮','郵局',1000,1],
+  ['laundry','🧺','自助洗衣',600,1],
+  ['park','🌳','公園',800,1],
+];
+let nbFormOpen=false, nbBusy=false, nbMsg='';
+function nbCategory(t){
+  if(t.shop==='convenience') return 'conv';
+  if(t.shop==='supermarket'||t.amenity==='marketplace') return 'market';
+  if(t.railway==='station'||t.station==='subway'||(t.public_transport==='station'&&(t.train==='yes'||t.subway==='yes'))) return 'rail';
+  if(t.highway==='bus_stop') return 'bus';
+  if(['clinic','hospital','doctors'].includes(t.amenity)) return 'med';
+  if(t.amenity==='pharmacy'||t.shop==='chemist') return 'pharm';
+  if(t.amenity==='bank'||t.amenity==='atm') return 'bank';
+  if(t.amenity==='post_office') return 'post';
+  if(t.shop==='laundry'||t.shop==='dry_cleaning') return 'laundry';
+  if(t.leisure==='park') return 'park';
+  if(['restaurant','fast_food','cafe','food_court'].includes(t.amenity)) return 'food';
+  return null;
+}
+function nbDist(a,b,c,d){const R=6371000,r=x=>x*Math.PI/180;const dl=r(c-a),dn=r(d-b);
+  const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function nbWalk(m){return Math.max(1,Math.round(m*1.25/75));} // 直線距離 ×1.25 估實際路線，每分鐘約 75 公尺
+function nearbyAutoLines(){
+  const a=cfg.nearbyAuto; if(!a||!a.items) return [];
+  const out=a.items.map(it=>`${it.icon} ${it.label}：${it.name}（步行約 ${nbWalk(it.dist)} 分鐘）`);
+  if(a.food) out.push(`🍜 餐飲：步行 7 分鐘內約 ${a.food} 家`);
+  return out;
+}
+function renderNearbyAuto(){
+  const loc=cfg.location, a=cfg.nearbyAuto;
+  if(nbFormOpen){
+    const typed=document.getElementById('nbQuery')?.value; // 背景重繪時保留正在打的字
+    return `<div class="nb-form">
+      <input id="nbQuery" placeholder="輸入地址、貼 Google 地圖連結，或座標（例：25.0330, 121.5654）" value="${escHtml(typed??(loc&&loc.query)??'')}" onkeydown="if(event.key==='Enter')nbLocate('query')">
+      <div class="nb-form-btns">
+        <button class="btn btn-primary btn-sm" onclick="nbLocate('query')" ${nbBusy?'disabled':''}>🔍 搜尋</button>
+        <button class="btn btn-secondary btn-sm" onclick="nbLocate('gps')" ${nbBusy?'disabled':''}>📍 用目前位置</button>
+        <button class="btn btn-secondary btn-sm" onclick="nbFormOpen=false;nbMsg='';renderViewingRules()">取消</button>
+      </div>
+      <div class="nb-msg">${nbBusy?'<span class="nb-spin"></span> ':''}${escHtml(nbMsg||'在房子現場可以直接按「用目前位置」。')}</div>
+    </div>`;
+  }
+  if(!loc){
+    return `<div class="nb-empty"><button class="btn btn-primary btn-sm" onclick="nbFormOpen=true;renderViewingRules();setTimeout(()=>document.getElementById('nbQuery')?.focus(),0)">📍 設定房子位置，自動找附近機能</button></div>`;
+  }
+  const items=(a&&a.items)||[];
+  return `<div class="nb-auto">
+    <div class="nb-loc"><span title="${escHtml(loc.label||'')}">📍 ${escHtml(loc.label||'已定位')}</span>
+      <span class="nb-loc-btns">
+        ${items.some(it=>it.lat)?`<button class="nb-link" onclick="nbSaveMapPng()">🖼️ 存成圖片</button>`:''}
+        <button class="nb-link" onclick="nbRefresh()" ${nbBusy?'disabled':''}>🔄 重新整理</button>
+        <button class="nb-link" onclick="nbFormOpen=true;nbMsg='';renderViewingRules()">更改位置</button>
+      </span></div>
+    ${nbBusy?`<div class="nb-msg"><span class="nb-spin"></span> 正在找附近店家…</div>`:''}
+    ${nbMapHtml(items)}
+    ${items.length?`<div class="nb-list">${items.map((it,i)=>`<div class="nb-item"><span class="nb-ico"><b class="nb-num" style="background:${NB_COLOR[it.key]||'#5BA89C'}">${i+1}</b></span><span class="nb-cat">${it.icon} ${it.label}</span><span class="nb-name" title="${escHtml(it.name)}">${escHtml(it.name)}</span><span class="nb-dist">步行 ${nbWalk(it.dist)} 分</span></div>`).join('')}
+      ${a.food?`<div class="nb-item"><span class="nb-ico">🍜</span><span class="nb-cat">餐飲</span><span class="nb-name">步行 7 分鐘內約 ${a.food} 家</span><span class="nb-dist"></span></div>`:''}</div>`
+      :(!nbBusy?`<div class="nb-msg">${escHtml(nbMsg||'附近沒有找到資料，可以按「🔄 重新整理」再試一次，或在下方手動補充。')}</div>`:'')}
+    ${a&&a.updatedAt?`<div class="nb-src">資料來源：© OpenStreetMap 貢獻者（${escHtml(a.updatedAt)} 更新，可能不完整）</div>`:''}
+  </div>`;
+}
+async function nbFetchJSON(url,opts,ms=25000){
+  const c=new AbortController(); const t=setTimeout(()=>c.abort(),ms);
+  try{const r=await fetch(url,{...opts,signal:c.signal}); if(!r.ok) throw new Error('HTTP '+r.status); return await r.json();}
+  finally{clearTimeout(t);}
+}
+async function nbLocate(mode){
+  if(nbBusy) return;
+  nbBusy=true; nbMsg=mode==='gps'?'正在取得目前位置…':'正在搜尋位置…'; renderViewingRules();
+  try{
+    let lat,lng,label,query='';
+    if(mode==='gps'){
+      if(!navigator.geolocation) throw new Error('這個瀏覽器不支援定位');
+      const pos=await new Promise((ok,no)=>navigator.geolocation.getCurrentPosition(ok,no,{enableHighAccuracy:true,timeout:15000}));
+      lat=pos.coords.latitude; lng=pos.coords.longitude; label='目前位置';
+    }else{
+      query=(document.getElementById('nbQuery')?.value||'').trim();
+      if(!query) throw new Error('請輸入地址、地圖連結或座標');
+      const m=query.match(/@(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/)||query.match(/[?&](?:q|query|ll)=(-?\d{1,3}\.\d+),\s*(-?\d{1,3}\.\d+)/)||query.match(/^\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
+      if(m){ lat=+m[1]; lng=+m[2]; label=`座標 ${lat.toFixed(5)}, ${lng.toFixed(5)}`; }
+      else{
+        const search=q=>nbFetchJSON('https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=tw&accept-language=zh-TW&q='+encodeURIComponent(q),{},15000);
+        let res=await search(query), approx=false;
+        if(!res.length){
+          // 免費地圖常找不到「門牌號」，改用路名找大約位置
+          const road=query.replace(/\d+\s*巷.*$|\d+\s*弄.*$|\d+(之\d+)?\s*號.*$/,'').trim();
+          if(road&&road!==query){ res=await search(road); approx=res.length>0; }
+          // 再用路名附近的「門牌資料」對精確位置（例：明德街210號）
+          const hm=query.replace(/\s/g,'').match(/([^縣市鄉鎮區村里鄰]+?(?:路|街|大道)(?:[一二三四五六七八九十]段)?(?:\d+巷)?(?:\d+弄)?)(\d+(?:之\d+)?)號/);
+          if(approx&&hm){
+            try{
+              const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+              const oq=`[out:json][timeout:20];nwr(around:3000,${res[0].lat},${res[0].lon})["addr:full"~"${esc(hm[1]+hm[2])}號$"];out center 1;`;
+              const od=await nbFetchJSON('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(oq),headers:{'Content-Type':'application/x-www-form-urlencoded'}},20000);
+              const el=(od.elements||[])[0];
+              if(el){ res=[{lat:el.lat??el.center.lat, lon:el.lon??el.center.lon}]; approx=false; }
+            }catch(e){ console.warn('[Nearby] 門牌對位失敗，用大約位置',e); }
+          }
+        }
+        if(!res.length) throw new Error('找不到這個地址，請改貼 Google 地圖連結（最準）或座標');
+        lat=+res[0].lat; lng=+res[0].lon; label=query+(approx?'（大約位置）':'');
+      }
+    }
+    cfg.location={lat,lng,label,query};
+    nbFormOpen=false; nbBusy=false; nbMsg='';
+    await nbRefresh();
+  }catch(e){
+    nbBusy=false;
+    nbMsg='⚠️ '+(e&&e.code===1?'沒有允許使用定位，請在瀏覽器允許，或改用地址':(e&&e.name==='AbortError'?'連線逾時，請再試一次':(e&&e.message)||'定位失敗'));
+    renderViewingRules();
+  }
+}
+async function nbRefresh(){
+  const loc=cfg.location; if(!loc||nbBusy) return;
+  nbBusy=true; nbMsg=''; renderViewingRules();
+  const {lat,lng}=loc, A=`(around:1000,${lat},${lng})`;
+  // 重要機能抓清單；餐飲只算數量（不然熱鬧的地方餐廳太多，會把其他類別擠掉）
+  const q=`[out:json][timeout:25];(
+    nwr${A}[shop~"^(convenience|supermarket|laundry|dry_cleaning|chemist)$"];
+    nwr${A}[amenity~"^(marketplace|clinic|hospital|doctors|pharmacy|bank|atm|post_office)$"];
+    nwr${A}[railway=station];
+    nwr${A}[station=subway];
+    node(around:400,${lat},${lng})[highway=bus_stop];
+    nwr${A}[leisure=park];
+  );out center tags 800;
+  nwr(around:500,${lat},${lng})[amenity~"^(restaurant|fast_food|cafe|food_court)$"];out count;`;
+  const servers=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  let data=null, lastErr=null;
+  for(const url of servers){
+    try{ data=await nbFetchJSON(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}}); break; }
+    catch(e){ lastErr=e; }
+  }
+  nbBusy=false;
+  if(!data){ nbMsg='⚠️ 暫時連不上地圖資料，請稍後按「🔄 重新整理」再試'; console.warn('[Nearby]',lastErr); renderViewingRules(); return; }
+  const best={}; let food=0;
+  (data.elements||[]).forEach(el=>{
+    if(el.type==='count'){ food=Number(el.tags&&el.tags.total)||0; return; }
+    const t=el.tags||{}, c=nbCategory(t); if(!c) return;
+    const la=el.lat??el.center?.lat, lo=el.lon??el.center?.lon; if(la==null) return;
+    const dist=nbDist(lat,lng,la,lo);
+    if(c==='food') return;
+    let name=t['name:zh']||t.name||t.brand||t.operator||'';
+    if(!name) return;
+    if(c==='bus'&&!/站$/.test(name)) name+=' 站';
+    (best[c]=best[c]||[]).push({name,dist,la,lo});
+  });
+  const items=[];
+  NB_CATS.forEach(([key,icon,label,maxD,n])=>{
+    const seen=new Set();
+    (best[key]||[]).filter(x=>x.dist<=maxD).sort((a,b)=>a.dist-b.dist)
+      .filter(x=>!seen.has(x.name)&&seen.add(x.name)).slice(0,n)
+      .forEach(x=>items.push({key,icon,label,name:x.name,dist:Math.round(x.dist),lat:+x.la.toFixed(5),lng:+x.lo.toFixed(5)}));
+  });
+  const d=new Date();
+  cfg.nearbyAuto={items,food,updatedAt:`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`};
+  sd('rm_cfg',cfg);
+  nbMsg=items.length?'':'附近 1 公里內沒有找到資料，可以在下方手動補充。';
+  renderViewingRules();
+  if(items.length) toast(`📍 找到 ${items.length} 個附近機能`);
+  nbGeoTried=''; nbFetchGeo(true);
+}
+
+// ── 🗺️ 插畫風「散步地圖」：道路從 OpenStreetMap 抓（只存在這台裝置，不上傳雲端）──
+const NB_COLOR={rail:'#5B8DEF',bus:'#3FA7D6',conv:'#F0A04B',market:'#E5845B',med:'#E86A6A',pharm:'#D77BB0',bank:'#8C7AE6',post:'#2FAE7A',laundry:'#4CB8B0',park:'#6DBE5A'};
+const NBM_W=640, NBM_H=440;
+let nbGeoBusy=false, nbGeoTried='', nbGeoFail=false;
+function nbGeoCache(){return ld('rm_nbgeo',null);}
+function nbProj(lat,lng,o){return [(lng-o.lng)*Math.cos(o.lat*Math.PI/180)*111320,(o.lat-lat)*110574];}
+// 依店家分布決定地圖範圍（公尺），至少看得到半徑約 300 公尺
+function nbMapExtent(items){
+  const loc=cfg.location; let mx=120,my=120;
+  items.forEach(it=>{if(it.lat==null)return;const [x,y]=nbProj(it.lat,it.lng,loc);mx=Math.max(mx,Math.abs(x));my=Math.max(my,Math.abs(y));});
+  let sc=Math.min((NBM_W/2-34)/(mx+30),(NBM_H/2-40)/(my+40));
+  sc=Math.min(sc,(NBM_H/2)/300);
+  return {sc,ex:NBM_W/2/sc,ey:NBM_H/2/sc};
+}
+async function nbFetchGeo(force){
+  const loc=cfg.location, a=cfg.nearbyAuto; if(!loc||!a||!a.items||nbGeoBusy) return;
+  const items=a.items.filter(it=>it.lat!=null); if(!items.length) return;
+  const E=nbMapExtent(items), key=`${loc.lat},${loc.lng},${Math.round(E.ex)}`;
+  if(!force&&nbGeoTried===key) return; nbGeoTried=key;
+  const dLat=E.ey*1.08/110574, dLng=E.ex*1.08/(111320*Math.cos(loc.lat*Math.PI/180));
+  const bb=`${(loc.lat-dLat).toFixed(5)},${(loc.lng-dLng).toFixed(5)},${(loc.lat+dLat).toFixed(5)},${(loc.lng+dLng).toFixed(5)}`;
+  const q=`[out:json][timeout:30];(
+    way(${bb})[highway~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|pedestrian|service)$"];
+    way(${bb})[waterway~"^(river|canal|stream)$"];
+    way(${bb})[natural=water];
+    way(${bb})[leisure~"^(park|garden|playground)$"];
+    way(${bb})[landuse~"^(grass|recreation_ground)$"];
+  );out tags geom(${bb});`;
+  nbGeoBusy=true; nbGeoFail=false;
+  const servers=['https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+  let data=null;
+  for(const url of servers){
+    try{ data=await nbFetchJSON(url,{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}},35000); break; }catch(e){ console.warn('[NearbyMap]',e); }
+  }
+  nbGeoBusy=false;
+  if(!data){ nbGeoFail=true; renderViewingRules(); return; }
+  nbGeoFail=false;
+  const ways=[];
+  (data.elements||[]).forEach(el=>{
+    if(!el.geometry||el.geometry.length<2) return;
+    const t=el.tags||{}; let c;
+    if(t.highway){ c=/^(motorway|trunk|primary)$/.test(t.highway)?'r1':/^(secondary|tertiary)$/.test(t.highway)?'r2':t.highway==='service'?'r4':'r3'; }
+    else if(t.waterway) c=t.waterway==='stream'?'w2':'w1';
+    else if(t.natural==='water') c='wa';
+    else c='pk';
+    const p=[]; el.geometry.forEach(g=>{if(!g)return;const [x,y]=nbProj(g.lat,g.lon,loc);p.push(Math.round(x),Math.round(y));});
+    if(p.length>=4) ways.push({c,n:(c==='r1'||c==='r2'||c==='w1')?(t['name:zh']||t.name||''):'',p});
+  });
+  try{ localStorage.setItem('rm_nbgeo',JSON.stringify({key,ways})); }catch(e){ console.warn('[NearbyMap] 存不下道路資料',e); }
+  renderViewingRules();
+}
+function nbHash(n){n=Math.sin(n*127.1+311.7)*43758.5453;return n-Math.floor(n);}
+function nbTree(x,y,k,s=1){
+  const pink=k%4===0, col=pink?['#F7C9D2','#F2AFC0']:k%3===0?['#CFE3D6','#B5D3C1']:['#D7E8DD','#C2DACB'];
+  return `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) scale(${s})"><rect x="-1.2" y="2" width="2.4" height="7" rx="1" fill="#B79C84"/>
+    <ellipse cx="0" cy="0" rx="7" ry="8.5" fill="${col[0]}"/><ellipse cx="-2" cy="-2" rx="3.2" ry="4" fill="${col[1]}" opacity=".7"/></g>`;
+}
+function nbFlower(x,y,s,c='#F4A7B9'){
+  let g=`<g transform="translate(${x},${y}) scale(${s})" opacity=".9">`;
+  for(let i=0;i<5;i++) g+=`<ellipse cx="0" cy="-7" rx="4.5" ry="7" fill="${c}" transform="rotate(${i*72})"/>`;
+  return g+`<circle r="2.6" fill="#fff" opacity=".8"/></g>`;
+}
+function nbMapSvg(items){
+  const loc=cfg.location; const pts=items.map((it,i)=>({it,i})).filter(o=>o.it.lat!=null);
+  const E=nbMapExtent(pts.map(o=>o.it)), sc=E.sc, cx=NBM_W/2, cy=NBM_H/2;
+  const X=x=>cx+x*sc, Y=y=>cy+y*sc;
+  const geo=nbGeoCache(); const key=`${loc.lat},${loc.lng},${Math.round(E.ex)}`;
+  const ways=(geo&&geo.key&&geo.key.split(',').slice(0,2).join()===`${loc.lat},${loc.lng}`)?geo.ways:[];
+  const path=p=>{let d='';for(let i=0;i<p.length;i+=2)d+=(i?'L':'M')+X(p[i]).toFixed(1)+' '+Y(p[i+1]).toFixed(1);return d;};
+  const W={r1:11,r2:7.5,r3:4.2,r4:2.4};
+  let bg='', casing='', fill='', water='', labels='';
+  ways.filter(w=>w.c==='pk').forEach(w=>bg+=`<path d="${path(w.p)}Z" fill="#DCEDD3" stroke="#C9E2BD" stroke-width="1"/>`);
+  ways.filter(w=>w.c==='wa').forEach(w=>water+=`<path d="${path(w.p)}Z" fill="#A9D3F2"/>`);
+  ways.filter(w=>w.c==='w1'||w.c==='w2').forEach(w=>water+=`<path d="${path(w.p)}" fill="none" stroke="#7DBBEA" stroke-width="${w.c==='w1'?8:3.5}" stroke-linecap="round" stroke-linejoin="round"/>`);
+  ['r4','r3','r2','r1'].forEach(c=>ways.filter(w=>w.c===c).forEach(w=>{
+    const d=path(w.p);
+    casing+=`<path d="${d}" stroke-width="${W[c]+2.4}"/>`;
+    fill+=`<path d="${d}" stroke-width="${W[c]}"${c==='r1'?' stroke="#FFF7E6"':''}/>`;
+  }));
+  // 主要道路名稱（沿著最長的一段寫，最多 7 條）
+  const named={};
+  ways.filter(w=>w.n&&(w.c==='r1'||w.c==='r2'||w.c==='w1')).forEach(w=>{
+    for(let i=0;i+3<w.p.length;i+=2){
+      const x1=X(w.p[i]),y1=Y(w.p[i+1]),x2=X(w.p[i+2]),y2=Y(w.p[i+3]),L=Math.hypot(x2-x1,y2-y1);
+      const mx=(x1+x2)/2,my=(y1+y2)/2; if(mx<40||mx>NBM_W-40||my<30||my>NBM_H-20) continue;
+      if(!named[w.n]||named[w.n].L<L) named[w.n]={L,mx,my,a:Math.atan2(y2-y1,x2-x1)*180/Math.PI,wat:w.c==='w1'};
+    }
+  });
+  const used=[];
+  Object.entries(named).sort((a,b)=>b[1].L-a[1].L).forEach(([n,o])=>{
+    if(used.length>=7||o.L<n.length*10) return;
+    if(used.some(u=>Math.hypot(u[0]-o.mx,u[1]-o.my)<(u[2]+n.length*13)/2+24)) return; // 路名不重疊
+    if(Math.hypot(o.mx-cx,o.my-cy)<40) return;
+    used.push([o.mx,o.my,n.length*13]); let a=o.a; if(a>90)a-=180; if(a<-90)a+=180;
+    labels+=`<text x="${o.mx.toFixed(1)}" y="${o.my.toFixed(1)}" transform="rotate(${a.toFixed(1)} ${o.mx.toFixed(1)} ${o.my.toFixed(1)})" text-anchor="middle" dy="3.5" class="nbm-road${o.wat?' w':''}">${escHtml(n)}</text>`;
+  });
+  // 店家圖釘：太擠的互相推開
+  const pins=pts.map(o=>{const [x,y]=nbProj(o.it.lat,o.it.lng,loc);const tx=X(x),ty=Y(y);return {...o,tx,ty,hx:tx,hy:ty-20};});
+  for(let k=0;k<40;k++){
+    pins.forEach((a,ai)=>{
+      [...pins.slice(ai+1),{hx:cx,hy:cy-26,fixed:1}].forEach(b=>{
+        const dx=a.hx-b.hx,dy=a.hy-b.hy,d=Math.hypot(dx,dy)||.01,min=b.fixed?32:24; if(d>=min)return;
+        const m=(min-d)/2,ux=dx/d,uy=dy/d; a.hx+=ux*m*(b.fixed?2:1);a.hy+=uy*m*(b.fixed?2:1); if(!b.fixed){b.hx-=ux*m;b.hy-=uy*m;}
+      });
+    });
+    pins.forEach(p=>{p.hx=Math.max(14,Math.min(NBM_W-14,p.hx));p.hy=Math.max(14,Math.min(NBM_H-16,p.hy));});
+  }
+  // 裝飾小樹：避開道路、圖釘
+  const segs=[]; ways.filter(w=>w.c[0]==='r'||w.c[0]==='w').forEach(w=>{for(let i=0;i+3<w.p.length;i+=2)segs.push([X(w.p[i]),Y(w.p[i+1]),X(w.p[i+2]),Y(w.p[i+3]),(W[w.c]||6)/2+9]);});
+  const segD=(x,y,s)=>{const [x1,y1,x2,y2]=s,dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy;let t=l?((x-x1)*dx+(y-y1)*dy)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(x-x1-t*dx,y-y1-t*dy);};
+  const seed=Math.round(loc.lat*1e4+loc.lng*1e4); let trees='', placed=[];
+  for(let k=0;k<160&&placed.length<(ways.length?26:16);k++){
+    const x=20+nbHash(seed+k)*(NBM_W-40), y=60+nbHash(seed+k+999)*(NBM_H-80);
+    if(Math.hypot(x-cx,y-cy)<46) continue;
+    if(pins.some(p=>Math.hypot(x-p.hx,y-p.hy)<26||Math.hypot(x-p.tx,y-p.ty)<14)) continue;
+    if(placed.some(q=>Math.hypot(x-q[0],y-q[1])<30)) continue;
+    if(segs.some(s=>segD(x,y,s)<s[4])) continue;
+    placed.push([x,y]); trees+=nbTree(x,y,k,.85+nbHash(seed+k*7)*.45);
+  }
+  // 步行 5 分鐘範圍圈（直線約 300 公尺）
+  const r5=300*sc;
+  const ring=r5<NBM_H*.62?`<circle cx="${cx}" cy="${cy}" r="${r5.toFixed(1)}" fill="rgba(255,170,90,.07)" stroke="#F2A65A" stroke-width="1.6" stroke-dasharray="5 5"/>
+    <text x="${cx}" y="${(cy-r5+13).toFixed(1)}" text-anchor="middle" class="nbm-ring">步行 5 分鐘</text>`:'';
+  // 比例尺
+  const sb=[50,100,200,500].find(m=>m*sc>=50)||500, sbw=sb*sc;
+  const pinSvg=pins.map((p,n)=>{
+    const col=NB_COLOR[p.it.key]||'#5BA89C', moved=Math.hypot(p.hx-p.tx,p.hy+20-p.ty)>3;
+    return `<g class="nbm-pin" style="--i:${n}">
+      ${moved?`<line x1="${p.tx.toFixed(1)}" y1="${p.ty.toFixed(1)}" x2="${p.hx.toFixed(1)}" y2="${p.hy.toFixed(1)}" stroke="${col}" stroke-width="1.4" stroke-dasharray="2 2"/><circle cx="${p.tx.toFixed(1)}" cy="${p.ty.toFixed(1)}" r="2.6" fill="${col}"/>`
+        :`<path d="M${p.tx.toFixed(1)} ${p.ty.toFixed(1)}l-5 -10h10z" fill="${col}"/>`}
+      <circle cx="${p.hx.toFixed(1)}" cy="${p.hy.toFixed(1)}" r="10.5" fill="${col}" stroke="#fff" stroke-width="2.2"/>
+      <text x="${p.hx.toFixed(1)}" y="${(p.hy+4).toFixed(1)}" text-anchor="middle" class="nbm-num">${p.i+1}</text>
+      <title>${p.i+1}. ${escHtml(p.it.label)}：${escHtml(p.it.name)}（步行約 ${nbWalk(p.it.dist)} 分）</title></g>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${NBM_W} ${NBM_H}" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif" role="img" aria-label="附近生活機能地圖">
+  <style>.nbm-road{font-size:10.5px;fill:#9A8E7A;font-weight:600;paint-order:stroke;stroke:#fff;stroke-width:3px;letter-spacing:1px}.nbm-road.w{fill:#4C93C9}.nbm-num{font-size:11.5px;font-weight:800;fill:#fff}.nbm-ring{font-size:10.5px;font-weight:700;fill:#E08A3C;paint-order:stroke;stroke:#FFF8EE;stroke-width:3px}</style>
+  <defs><pattern id="nbmPaper" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#F7F3EA"/><circle cx="2" cy="3" r=".6" fill="#ECE5D6"/><circle cx="6" cy="7" r=".5" fill="#EEE8DA"/></pattern>
+    <filter id="nbmSh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#7a5a3a" flood-opacity=".25"/></filter></defs>
+  <rect width="${NBM_W}" height="${NBM_H}" fill="url(#nbmPaper)"/>
+  ${bg}${water}
+  <g fill="none" stroke="#E2DACB" stroke-linecap="round" stroke-linejoin="round">${casing}</g>
+  <g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">${fill}</g>
+  ${labels}${trees}${ring}
+  ${nbFlower(NBM_W-26,NBM_H-30,1.1)}${nbFlower(NBM_W-52,NBM_H-16,.7,'#F7C3CF')}${nbFlower(NBM_W-24,24,.75)}
+  <g filter="url(#nbmSh)">${pinSvg}
+    <g class="nbm-pin" style="--i:0">
+      <path d="M${cx} ${cy}c-8-11-17-17-17-27a17 17 0 1 1 34 0c0 10-9 16-17 27z" fill="#F28C38" stroke="#fff" stroke-width="2.5"/>
+      <text x="${cx}" y="${cy-21}" text-anchor="middle" font-size="17">🏠</text>
+      <rect x="${cx-26}" y="${cy+5}" width="52" height="18" rx="9" fill="#F28C38"/>
+      <text x="${cx}" y="${cy+18}" text-anchor="middle" font-size="11" font-weight="800" fill="#fff">我們家</text></g>
+  </g>
+  <g transform="translate(16,14)" filter="url(#nbmSh)"><rect width="150" height="40" rx="12" fill="#fff" opacity=".93"/>
+    <text x="14" y="26" font-size="16" font-weight="900" fill="#3FA69A">散步</text><text x="52" y="26" font-size="16" font-weight="900" fill="#E9809A">生活</text>
+    <text x="90" y="26" font-size="15" font-weight="900" fill="#F2A65A" font-style="italic" letter-spacing="1">MAP</text></g>
+  <g transform="translate(22,${NBM_H-32})"><rect x="-8" y="-14" width="${(sbw+16).toFixed(1)}" height="26" rx="7" fill="#fff" opacity=".85"/>
+    <path d="M0 0v5h${sbw.toFixed(1)}v-5" fill="none" stroke="#8a7f6c" stroke-width="1.6"/><text x="${(sbw/2).toFixed(1)}" y="-3" text-anchor="middle" font-size="10" fill="#8a7f6c">${sb} 公尺</text></g>
+  <text x="8" y="${NBM_H-6}" font-size="8.5" fill="#A89D88">© OpenStreetMap</text>
+</svg>`;
+}
+function nbMapHtml(items){
+  const loc=cfg.location; if(!loc||!items.some(it=>it.lat!=null)) return items.length?`<div class="nb-msg">🗺️ 按「🔄 重新整理」就會畫出散步地圖</div>`:'';
+  const geo=nbGeoCache(), hasGeo=geo&&geo.key&&geo.key.split(',').slice(0,2).join()===`${loc.lat},${loc.lng}`;
+  if(!hasGeo&&!nbGeoBusy) setTimeout(()=>nbFetchGeo(false),0);
+  return `<div class="nb-map" id="nbMap">${nbMapSvg(items)}${!hasGeo?`<span class="nb-map-note">${nbGeoFail&&!nbGeoBusy?'道路暫時載不到，稍後按「🔄 重新整理」':'正在畫道路…'}</span>`:''}</div>`;
+}
+function nbSaveMapPng(){
+  const svg=document.querySelector('#nbMap svg'); if(!svg) return toast('地圖還沒畫好');
+  const src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  const img=new Image();
+  img.onload=()=>{
+    const k=2, c=document.createElement('canvas'); c.width=NBM_W*k; c.height=NBM_H*k;
+    const g=c.getContext('2d'); g.scale(k,k); g.drawImage(img,0,0,NBM_W,NBM_H);
+    const a=document.createElement('a'); a.download='附近生活地圖.png'; a.href=c.toDataURL('image/png'); a.click();
+    toast('🖼️ 已存成圖片，可以傳給房客');
+  };
+  img.onerror=()=>toast('⚠️ 存圖失敗，可以改用截圖');
+  img.src=src;
+}
+
 function renderViewingsPage(){
+  renderViewingRules();
   const filter=(document.getElementById('viewingFilter')||{}).value||'';
   const filtered=filter?viewings.filter(v=>v.status===filter):viewings;
   // Sort: scheduled → viewed → deal → noshow, each by dateTime desc
@@ -2434,7 +3448,6 @@ function renderViewingsPage(){
   // Stats (5-card layout on desktop)
   const cnt={scheduled:0,viewed:0,deal:0,noshow:0};
   viewings.forEach(v=>{ if(cnt[v.status]!==undefined) cnt[v.status]++; });
-  document.getElementById('viewingStats').style.gridTemplateColumns='repeat(5,1fr)';
   document.getElementById('viewingStats').innerHTML=`
     <div class="stat-card blue"><div class="stat-top"><div><div class="stat-label">預約中</div><div class="stat-value">${cnt.scheduled}</div></div><div class="stat-icon">📅</div></div><div class="stat-sub">即將帶看</div></div>
     <div class="stat-card orange"><div class="stat-top"><div><div class="stat-label">已帶看</div><div class="stat-value">${cnt.viewed}</div></div><div class="stat-icon">✓</div></div><div class="stat-sub">追蹤中</div></div>
@@ -2937,6 +3950,7 @@ function quickPayCashByRoom(roomId,monthKey){
   if(!confirm(`確認收現金 $${owe.toLocaleString()}？\n\n房號：${roomId}${info.tenant?' ('+info.tenant+')':''}\n本月應繳：$${total.toLocaleString()}\n${paidBefore?'先前已繳：$'+paidBefore.toLocaleString()+'\n本次收取：$'+owe.toLocaleString():'全額收取：$'+owe.toLocaleString()}\n\n→ 繳費紀錄會標記「已繳 · 現金」\n→ 零用金自動存入 $${total.toLocaleString()}`)) return;
   // 更新繳費紀錄為已繳 + 現金 + 全額
   if(!payments[monthKey]) payments[monthKey]={};
+  const lvBefore=landlordLevel(landlordXP()).lv;
   const now=new Date();
   const ts=`${now.getFullYear()}/${String(now.getMonth()+1).padStart(2,'0')}/${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
   payments[monthKey][roomId]={
@@ -2955,6 +3969,7 @@ function quickPayCashByRoom(roomId,monthKey){
   renderPettyCashPage();
   updateSidebar();
   toast(`✓ ${roomId} 現金收租 $${total.toLocaleString()} · 已自動存入零用金`);
+  if(ps.status!=='paid') coinBurst(owe||total,lvBefore);
 }
 function openPettyCashModal(id,defaultType){
   editingPcId=id||null;
@@ -3284,7 +4299,7 @@ function generateNotice(){
   const m=parseInt(document.getElementById('noticeMonth').value);
   const key=ym(y,m);
   const rid=document.getElementById('noticeRoomSel').value;
-  if(!rid){document.getElementById('noticeContent').textContent='請先選擇左側房間…';return;}
+  if(!rid){document.getElementById('noticeContent').textContent='請先選擇房間…';return;}
   document.getElementById('noticeContent').textContent=buildNotice(rid,y,m,key);
 }
 function generateAllNotices(){
@@ -3429,6 +4444,7 @@ function toast(msg){
 // ── INIT ──
 updateSidebar();
 renderOverview();
+animateEnter('overview');
 // Cloud sync: load initial data, then poll every 30 seconds for changes from other admin
 loadFromCloud();
 setInterval(()=>loadFromCloud(true),30000);
