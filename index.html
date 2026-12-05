@@ -1572,7 +1572,7 @@ function setSyncState(s){
   syncState=s;
   const el=document.getElementById('syncBadge'); if(!el) return;
   el.className='sync-badge';
-  const map={idle:{t:'☁️ 未連線',c:''},loading:{t:'⏳ 載入中…',c:'s-loading'},saving:{t:'⏳ 同步中…',c:'s-saving'},saved:{t:'✅ 已同步',c:'s-saved'},error:{t:'⚠️ 同步失敗 (點擊重試)',c:'s-error'}};
+  const map={idle:{t:'☁️ 未連線',c:''},loading:{t:'⏳ 載入中…',c:'s-loading'},saving:{t:'⏳ 同步中…',c:'s-saving'},saved:{t:'✅ 已同步',c:'s-saved'},error:{t:'⚠️ 同步失敗 (點擊重試)',c:'s-error'},locked:{t:'🔒 輸入雲端密碼',c:'s-error'}};
   const m=map[s]||map.idle; el.textContent=m.t; if(m.c) el.classList.add(m.c);
 }
 // 帶逾時的 fetch，避免請求 hang 住
@@ -1600,8 +1600,28 @@ async function fetchWithRetry(url,opts={}){
   }
   throw lastErr||new Error('fetch failed');
 }
+// ── 雲端密碼（只存在這台裝置，不寫進程式碼） ──
+function getCloudKey(){return localStorage.getItem('rm_cloud_key')||'';}
+function isUnauthorized(r){return !!r&&r.ok===false&&r.error==='unauthorized';}
+let keyPrompting=false;
+function askCloudKey(){
+  if(keyPrompting) return false;
+  keyPrompting=true;
+  const v=prompt('🔒 雲端資料已加上密碼保護\n請輸入雲端密碼（只會記在這台裝置）：','');
+  keyPrompting=false;
+  if(v&&v.trim()){localStorage.setItem('rm_cloud_key',v.trim());return true;}
+  setSyncState('locked'); return false;
+}
 // 手動觸發完整同步：先上傳本機 → 再從雲端拉最新
 async function manualSync(){
+  if(syncState==='locked'){
+    if(!askCloudKey()) return;
+    if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+    if(dirtyFields.size&&!(await pushDirty())) return;
+    await loadFromCloud();
+    if(syncState==='saved') toast('🔓 已解鎖並同步');
+    return;
+  }
   await saveToCloudNow();
   await loadFromCloud();
   toast('☁️ 已強制同步');
@@ -1619,8 +1639,17 @@ async function loadFromCloud(silent){
   }
   if(!silent) setSyncState('loading');
   try{
-    const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:"GET",redirect:"follow"});
-    const data=await res.json();
+    const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({action:'load',key:getCloudKey()})});
+    let data=await res.json();
+    if(isUnauthorized(data)){
+      setSyncState('locked');
+      if(!silent&&askCloudKey()) return loadFromCloud();
+      return;
+    }
+    if(!('rooms' in data)){ // 舊版雲端程式（尚未加密碼）只支援 GET 讀取
+      const r2=await fetchWithRetry(APPS_SCRIPT_URL,{method:'GET',redirect:'follow'});
+      data=await r2.json();
+    }
     const cloudHasRooms=data.rooms&&Object.keys(data.rooms).length>0;
     const localHasData=Object.values(rooms).some(r=>r.tenant||r.status==='occupied');
     if(cloudHasRooms){
@@ -1655,8 +1684,9 @@ async function saveToCloudNow(){
   dirtyFields.clear();
   setSyncState('saving');
   try{
-    const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({rooms,meters,payments,cfg,viewings,expenses,pettycash:pettyCash})});
+    const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({rooms,meters,payments,cfg,viewings,expenses,pettycash:pettyCash,key:getCloudKey()})});
     const r=await res.json();
+    if(isUnauthorized(r)){setSyncState('locked');return;}
     setSyncState(r.ok?'saved':'error');
   }catch(e){console.error('saveToCloudNow error',e);setSyncState('error');}
 }
@@ -1667,11 +1697,14 @@ function saveToCloud(field){
   if(!APPS_SCRIPT_URL) return;
   if(field) dirtyFields.add(field);
   if(saveTimer) clearTimeout(saveTimer);
-  saveTimer=setTimeout(async()=>{
-    saveTimer=null;
-    if(!dirtyFields.size) return;
+  saveTimer=setTimeout(()=>{saveTimer=null;pushDirty();},SYNC_DEBOUNCE_MS);
+}
+// 把待上傳的欄位送上雲端；回傳是否成功
+async function pushDirty(){
+    if(!dirtyFields.size) return true;
+    const fields=[...dirtyFields];
     const toSend={};
-    dirtyFields.forEach(f=>{
+    fields.forEach(f=>{
       if(f==='rooms') toSend.rooms=rooms;
       else if(f==='meters') toSend.meters=meters;
       else if(f==='payments') toSend.payments=payments;
@@ -1683,11 +1716,14 @@ function saveToCloud(field){
     dirtyFields.clear();
     setSyncState('saving');
     try{
-      const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify(toSend)});
+      const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({...toSend,key:getCloudKey()})});
       const r=await res.json();
-      setSyncState(r.ok?'saved':'error');
-    }catch(e){console.error('saveToCloud error',e);setSyncState('error');}
-  },SYNC_DEBOUNCE_MS);
+      if(isUnauthorized(r)){ // 密碼錯誤：保留待上傳，避免被雲端舊資料蓋掉
+        fields.forEach(f=>dirtyFields.add(f));
+        setSyncState('locked'); return false;
+      }
+      setSyncState(r.ok?'saved':'error'); return !!r.ok;
+    }catch(e){console.error('saveToCloud error',e);setSyncState('error');return false;}
 }
 function rerenderCurrent(){
   const cur=document.querySelector('.page.active')?.id?.replace('page-','');
