@@ -4392,12 +4392,32 @@ function saveDeedLink(){
   const v=(document.getElementById('deedLinkInput').value||'').trim();
   if(!isDriveLink(v)){alert('請貼上 Google 雲端硬碟的連結（https://drive.google.com/… 開頭）');return;}
   cfg.deedLink=v; cfg.deedLinkDate=new Date().toISOString().slice(0,10);
-  sd('rm_cfg',cfg); renderDeedLink(); toast('✓ 權狀連結已保存，換裝置也看得到');
+  sd('rm_cfg',cfg); renderDeedArea(); toast('✓ 權狀連結已保存，換裝置也看得到');
+}
+// 把本機的權狀送到 Google 雲端硬碟（由雲端程式存進「套房網站-權狀」資料夾，預設不公開）
+async function uploadDeedToDrive(){
+  const deed=localStorage.getItem('rm_deed'); if(!deed) return;
+  if(!getCloudKey()&&!askCloudKey()) return;
+  const btn=document.getElementById('deedDriveBtn');
+  if(btn){btn.disabled=true;btn.textContent='⏳ 上傳中…';}
+  try{
+    const send=()=>fetchWithTimeout(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({action:'uploadDeed',key:getCloudKey(),dataUrl:deed,name:localStorage.getItem('rm_deed_name')||'房屋權狀'})},60000).then(r=>r.json());
+    let r=await send();
+    if(isUnauthorized(r)&&askCloudKey()) r=await send();
+    if(isUnauthorized(r)) throw new Error('雲端密碼不正確');
+    if(!r.ok||!r.url||!isDriveLink(r.url)) throw new Error(r.error||'雲端程式尚未更新，請稍後再試');
+    cfg.deedLink=r.url; cfg.deedLinkDate=new Date().toISOString().slice(0,10);
+    sd('rm_cfg',cfg); renderDeedArea();
+    toast('✓ 權狀已存到 Google 雲端硬碟，換裝置也看得到');
+  }catch(e){
+    alert('上傳失敗：'+e.message);
+    if(btn){btn.disabled=false;btn.textContent='☁️ 上傳到雲端硬碟';}
+  }
 }
 function removeDeedLink(){
   if(!confirm('確定移除權狀連結？（Google 雲端硬碟裡的檔案不會被刪除）')) return;
   delete cfg.deedLink; delete cfg.deedLinkDate;
-  sd('rm_cfg',cfg); document.getElementById('deedLinkInput').value=''; renderDeedLink(); toast('已移除連結');
+  sd('rm_cfg',cfg); document.getElementById('deedLinkInput').value=''; renderDeedArea(); toast('已移除連結');
 }
 
 // ── 權狀 / 文件存檔（localStorage，單機） ──
@@ -4424,6 +4444,7 @@ function renderDeedArea(){
         ${deedDate?`<span style="font-size:12px;color:var(--text3);margin-left:8px">上傳於 ${deedDate}</span>`:''}
       </div>
       <div style="display:flex;gap:6px">
+        ${cfg.deedLink?'':'<button class="btn btn-primary btn-sm" id="deedDriveBtn" onclick="uploadDeedToDrive()">☁️ 上傳到雲端硬碟</button>'}
         <button class="btn btn-secondary btn-sm" onclick="openDeedFull()">🔍 新視窗開啟</button>
         <button class="btn btn-secondary btn-sm" onclick="downloadDeed()">📥 下載</button>
         <button class="btn btn-danger btn-sm" onclick="deleteDeed()">🗑 刪除</button>
