@@ -734,6 +734,7 @@ textarea{resize:vertical;min-height:72px;}
   <div class="sidebar-footer">
     <div class="occ-label" id="sbOccLabel">已出租 — / —</div>
     <div class="occ-bar"><div class="occ-fill" id="sbOccFill" style="width:0%"></div></div>
+    <div id="siteVersion" style="margin-top:8px;font-size:10.5px;color:rgba(255,233,168,.45);letter-spacing:.3px" title="網站版本：每次更新網站都會改，用來確認看到的是最新版">版本 2026.12.05-b</div>
   </div>
 </aside>
 
@@ -1612,19 +1613,72 @@ function askCloudKey(){
   if(v&&v.trim()){localStorage.setItem('rm_cloud_key',v.trim());return true;}
   setSyncState('locked'); return false;
 }
-// 手動觸發完整同步：先上傳本機 → 再從雲端拉最新
-async function manualSync(){
-  if(syncState==='locked'){
-    if(!askCloudKey()) return;
-    if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
-    if(dirtyFields.size&&!(await pushDirty())) return;
-    await loadFromCloud();
-    if(syncState==='saved') toast('🔓 已解鎖並同步');
-    return;
+// ── 同步欄位對照：雲端名稱 ↔ 本機變數 ──
+const SYNC_FIELDS={
+  rooms:    {ls:'rm_rooms',    get:()=>rooms,    set:v=>{rooms=v;},    arr:false},
+  meters:   {ls:'rm_meters',   get:()=>meters,   set:v=>{meters=v;},   arr:false},
+  payments: {ls:'rm_payments', get:()=>payments, set:v=>{payments=v;}, arr:false},
+  config:   {ls:'rm_cfg',      get:()=>cfg,      set:v=>{cfg=v;},      arr:false},
+  viewings: {ls:'rm_viewings', get:()=>viewings, set:v=>{viewings=v;}, arr:true},
+  expenses: {ls:'rm_expenses', get:()=>expenses, set:v=>{expenses=v;}, arr:true},
+  pettycash:{ls:'rm_pettycash',get:()=>pettyCash,set:v=>{pettyCash=v;},arr:true}
+};
+// 上次和雲端一致時的內容（用來算出「這台改了什麼」，只送變動，避免多台互蓋）
+let syncedBase=(()=>{try{return JSON.parse(localStorage.getItem('rm_synced'))||{};}catch{return {};}})();
+function saveSyncedBase(){try{localStorage.setItem('rm_synced',JSON.stringify(syncedBase));}catch(e){console.warn('[Sync] 無法保存同步基準',e);}}
+// 待上傳的欄位也記在本機：關掉網頁、斷網都不會遺失，下次自動補傳
+let dirtyFields=new Set((()=>{try{return JSON.parse(localStorage.getItem('rm_dirty'))||[];}catch{return [];}})());
+function saveDirty(){localStorage.setItem('rm_dirty',JSON.stringify([...dirtyFields]));}
+function jclone(x){return x===undefined?undefined:JSON.parse(JSON.stringify(x));}
+function isPlainObj(x){return !!x&&typeof x==='object'&&!Array.isArray(x);}
+function hasIds(a){return Array.isArray(a)&&a.every(x=>isPlainObj(x)&&x.id!==undefined&&x.id!==null);}
+// 算出 base → cur 的變動清單（物件比到第 2 層；有 id 的清單逐筆比）
+function diffOps(base,cur){
+  const ops=[]; const J=JSON.stringify;
+  if(base===undefined) return [{p:[],v:cur}];
+  if(hasIds(base)&&hasIds(cur)){
+    const bm=new Map(base.map(x=>[String(x.id),J(x)]));
+    const cs=new Set(cur.map(x=>String(x.id)));
+    cur.forEach(x=>{if(bm.get(String(x.id))!==J(x)) ops.push({id:x.id,v:x});});
+    base.forEach(x=>{if(!cs.has(String(x.id))) ops.push({id:x.id,d:1});});
+    return ops;
   }
-  await saveToCloudNow();
+  (function walk(b,c,path,depth){
+    if(J(b)===J(c)) return;
+    if(depth>0&&isPlainObj(b)&&isPlainObj(c)){
+      Object.keys(c).forEach(k=>walk(b[k],c[k],path.concat(k),depth-1));
+      Object.keys(b).forEach(k=>{if(!(k in c)) ops.push({p:path.concat(k),d:1});});
+      return;
+    }
+    ops.push(c===undefined?{p:path,d:1}:{p:path,v:c});
+  })(base,cur,[],2);
+  return ops;
+}
+// 把變動清單套到某份資料上（雲端程式用同一套規則）
+function applyOps(t,ops){
+  ops.forEach(o=>{
+    if(o.id!==undefined){
+      if(!Array.isArray(t)) t=[];
+      const i=t.findIndex(x=>x&&String(x.id)===String(o.id));
+      if(o.d){if(i>=0) t.splice(i,1);} else if(i>=0) t[i]=o.v; else t.push(o.v);
+      return;
+    }
+    if(!o.p.length){t=o.d?undefined:o.v;return;}
+    if(!isPlainObj(t)) t={};
+    let n=t;
+    for(let j=0;j<o.p.length-1;j++){const k=o.p[j]; if(!isPlainObj(n[k])) n[k]={}; n=n[k];}
+    const last=o.p[o.p.length-1];
+    if(o.d) delete n[last]; else n[last]=o.v;
+  });
+  return t;
+}
+// 手動同步：先把待上傳送出 → 再從雲端拉最新
+async function manualSync(){
+  if(syncState==='locked'&&!askCloudKey()) return;
+  if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
+  if(dirtyFields.size&&!(await pushDirty())) return;
   await loadFromCloud();
-  toast('☁️ 已強制同步');
+  if(syncState==='saved') toast('☁️ 已同步');
 }
 // 是否有未上傳的本機變動
 function hasPendingWrites(){
@@ -1632,10 +1686,14 @@ function hasPendingWrites(){
 }
 async function loadFromCloud(silent){
   if(!APPS_SCRIPT_URL) return;
-  // ⚠️ 若還有未上傳的本機變動，不要覆蓋本地資料，避免資料被舊雲端覆蓋
-  if(silent && hasPendingWrites()){
-    console.log('[Sync] 有未上傳變動，跳過自動拉取');
-    return;
+  if(saveTimer){ // 正在輸入中，等打完再同步
+    if(silent) return;
+    clearTimeout(saveTimer); saveTimer=null;
+  }
+  // 有之前沒送成功的變動 → 先補傳（只送變動，不會蓋掉別台的資料）
+  if(dirtyFields.size){
+    if(silent&&syncState==='locked') return;
+    if(!(await pushDirty())) return;
   }
   if(!silent) setSyncState('loading');
   try{
@@ -1650,10 +1708,26 @@ async function loadFromCloud(silent){
       const r2=await fetchWithRetry(APPS_SCRIPT_URL,{method:'GET',redirect:'follow'});
       data=await r2.json();
     }
+    if(hasPendingWrites()) return; // 下載期間又有新修改：下一輪再拉，避免蓋掉
+    const before=JSON.stringify(Object.keys(SYNC_FIELDS).map(n=>SYNC_FIELDS[n].get()));
     const cloudHasRooms=data.rooms&&Object.keys(data.rooms).length>0;
     const localHasData=Object.values(rooms).some(r=>r.tenant||r.status==='occupied');
+    const useCloud={
+      rooms:cloudHasRooms,
+      meters:!!(data.meters&&Object.keys(data.meters).length),
+      payments:!!(data.payments&&Object.keys(data.payments).length),
+      config:!!(data.config&&data.config.elecRate),
+      viewings:Array.isArray(data.viewings),
+      expenses:Array.isArray(data.expenses),
+      pettycash:Array.isArray(data.pettycash)
+    };
+    Object.keys(SYNC_FIELDS).forEach(n=>{
+      const F=SYNC_FIELDS[n];
+      const cloudVal=data[n]===undefined?(F.arr?[]:{}):data[n];
+      syncedBase[n]=jclone(cloudVal);
+      if(useCloud[n]){F.set(jclone(cloudVal));localStorage.setItem(F.ls,JSON.stringify(cloudVal));}
+    });
     if(cloudHasRooms){
-      rooms=data.rooms;
       ROOM_LIST.forEach(r=>{
         if(!rooms[r.id]) rooms[r.id]={status:'vacant',tenant:'',phone:'',line:'',moveIn:'',contractEnd:'',people:1,meterCount:1,waterMode:'per_person',waterFixed:0,rent:6000,deposit:0,note:''};
         if(!rooms[r.id].meterCount) rooms[r.id].meterCount=1;
@@ -1662,14 +1736,10 @@ async function loadFromCloud(silent){
       });
       localStorage.setItem('rm_rooms',JSON.stringify(rooms));
     }
-    if(data.meters&&Object.keys(data.meters).length){meters=data.meters;localStorage.setItem('rm_meters',JSON.stringify(meters));}
-    if(data.payments&&Object.keys(data.payments).length){payments=data.payments;localStorage.setItem('rm_payments',JSON.stringify(payments));}
-    if(data.config&&data.config.elecRate){cfg=data.config;localStorage.setItem('rm_cfg',JSON.stringify(cfg));}
-    if(data.viewings&&Array.isArray(data.viewings)){viewings=data.viewings;localStorage.setItem('rm_viewings',JSON.stringify(viewings));}
-    if(data.expenses&&Array.isArray(data.expenses)){expenses=data.expenses;localStorage.setItem('rm_expenses',JSON.stringify(expenses));}
-    if(data.pettycash&&Array.isArray(data.pettycash)){pettyCash=data.pettycash;localStorage.setItem('rm_pettycash',JSON.stringify(pettyCash));}
+    saveSyncedBase();
     setSyncState('saved');
-    rerenderCurrent();
+    // 資料有變才重畫，避免打斷正在看的畫面
+    if(!silent||JSON.stringify(Object.keys(SYNC_FIELDS).map(n=>SYNC_FIELDS[n].get()))!==before) rerenderCurrent();
     // 本機有資料但雲端是空的 → 自動上傳一次，避免「假已同步」
     if(!cloudHasRooms&&localHasData){
       console.log('[Sync] 雲端是空的，自動把本機資料推上去…');
@@ -1677,54 +1747,81 @@ async function loadFromCloud(silent){
     }
   }catch(e){console.error('loadFromCloud error',e);setSyncState('error');}
 }
-// 立即上傳全部（初次連線用、手動同步用）
+// 整包上傳（只在雲端完全是空的時候用）
 async function saveToCloudNow(){
   if(!APPS_SCRIPT_URL) return;
   if(saveTimer){clearTimeout(saveTimer);saveTimer=null;}
-  dirtyFields.clear();
   setSyncState('saving');
   try{
     const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({rooms,meters,payments,cfg,viewings,expenses,pettycash:pettyCash,key:getCloudKey()})});
     const r=await res.json();
     if(isUnauthorized(r)){setSyncState('locked');return;}
+    if(r.ok){
+      Object.keys(SYNC_FIELDS).forEach(n=>{syncedBase[n]=jclone(SYNC_FIELDS[n].get());});
+      saveSyncedBase(); dirtyFields.clear(); saveDirty();
+    }
     setSyncState(r.ok?'saved':'error');
   }catch(e){console.error('saveToCloudNow error',e);setSyncState('error');}
 }
 // 局部同步 + debounce（減少頻寬）
-let dirtyFields=new Set();
 const SYNC_DEBOUNCE_MS=1500;
 function saveToCloud(field){
   if(!APPS_SCRIPT_URL) return;
-  if(field) dirtyFields.add(field);
+  if(field){dirtyFields.add(field);saveDirty();}
   if(saveTimer) clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>{saveTimer=null;pushDirty();},SYNC_DEBOUNCE_MS);
 }
-// 把待上傳的欄位送上雲端；回傳是否成功
-async function pushDirty(){
-    if(!dirtyFields.size) return true;
-    const fields=[...dirtyFields];
-    const toSend={};
-    fields.forEach(f=>{
-      if(f==='rooms') toSend.rooms=rooms;
-      else if(f==='meters') toSend.meters=meters;
-      else if(f==='payments') toSend.payments=payments;
-      else if(f==='config') toSend.cfg=cfg;
-      else if(f==='viewings') toSend.viewings=viewings;
-      else if(f==='expenses') toSend.expenses=expenses;
-      else if(f==='pettycash') toSend.pettycash=pettyCash;
-    });
-    dirtyFields.clear();
-    setSyncState('saving');
-    try{
-      const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({...toSend,key:getCloudKey()})});
-      const r=await res.json();
-      if(isUnauthorized(r)){ // 密碼錯誤：保留待上傳，避免被雲端舊資料蓋掉
-        fields.forEach(f=>dirtyFields.add(f));
-        setSyncState('locked'); return false;
-      }
-      setSyncState(r.ok?'saved':'error'); return !!r.ok;
-    }catch(e){console.error('saveToCloud error',e);setSyncState('error');return false;}
+// 把待上傳的變動送上雲端，由雲端合併到最新資料；回傳是否成功
+let pushInFlight=null;
+function pushDirty(){
+  if(pushInFlight) return pushInFlight;
+  pushInFlight=pushDirtyNow().finally(()=>{pushInFlight=null;});
+  return pushInFlight;
 }
+async function pushDirtyNow(){
+  if(!dirtyFields.size) return true;
+  const names=[...dirtyFields].filter(n=>SYNC_FIELDS[n]);
+  const patches={}, sent={};
+  names.forEach(n=>{
+    const cur=SYNC_FIELDS[n].get();
+    sent[n]=JSON.stringify(cur);
+    patches[n]=diffOps(syncedBase[n],cur);
+  });
+  dirtyFields.clear(); saveDirty();
+  const keepPending=()=>{names.forEach(n=>dirtyFields.add(n));saveDirty();};
+  if(names.every(n=>!patches[n].length)){setSyncState('saved');return true;}
+  setSyncState('saving');
+  try{
+    const res=await fetchWithRetry(APPS_SCRIPT_URL,{method:'POST',body:JSON.stringify({action:'patch',patches,key:getCloudKey()})});
+    const r=await res.json();
+    if(isUnauthorized(r)){keepPending();setSyncState('locked');return false;}
+    if(!r.ok||!r.data) throw new Error(r.error||'雲端程式尚未更新');
+    let changedByOthers=false;
+    names.forEach(n=>{
+      const F=SYNC_FIELDS[n];
+      const merged=r.data[n]===undefined?(F.arr?[]:{}):r.data[n];
+      const cur=F.get();
+      if(JSON.stringify(cur)===sent[n]){
+        if(JSON.stringify(merged)!==sent[n]) changedByOthers=true;
+        F.set(jclone(merged));
+      }else{ // 上傳途中又改了：把新改的部分疊到合併後的資料上，下一輪再送
+        F.set(applyOps(jclone(merged),diffOps(JSON.parse(sent[n]),cur)));
+        dirtyFields.add(n);
+      }
+      localStorage.setItem(F.ls,JSON.stringify(F.get()));
+      syncedBase[n]=jclone(merged);
+    });
+    saveSyncedBase(); saveDirty();
+    setSyncState('saved');
+    if(changedByOthers) rerenderCurrent();
+    return true;
+  }catch(e){
+    console.error('saveToCloud error',e);
+    keepPending(); // 失敗不丟資料，30 秒後自動重試
+    setSyncState('error'); return false;
+  }
+}
+window.addEventListener('online',()=>loadFromCloud(true));
 function rerenderCurrent(){
   const cur=document.querySelector('.page.active')?.id?.replace('page-','');
   document.querySelectorAll('.page.entering').forEach(p=>p.classList.remove('entering'));
@@ -4507,7 +4604,7 @@ function saveRates(){
   sd('rm_cfg',cfg); renderSettingsPage(); toast('✓ 費率已更新');
 }
 function exportBackup(){
-  const data={rooms,meters,payments,cfg};
+  const data={rooms,meters,payments,cfg,viewings,expenses,pettycash:pettyCash};
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
   a.download=`rental_backup_${ym(curY,curM)}.json`;
@@ -4523,7 +4620,10 @@ function importBackup(input){
       if(data.rooms) {rooms=data.rooms;sd('rm_rooms',rooms);}
       if(data.meters) {meters=data.meters;sd('rm_meters',meters);}
       if(data.payments) {payments=data.payments;sd('rm_payments',payments);}
-      if(data.cfg) {cfg=data.cfg;sd('rm_cfg',cfg);}
+      if(data.cfg||data.config) {cfg=data.cfg||data.config;sd('rm_cfg',cfg);}
+      if(Array.isArray(data.viewings)) {viewings=data.viewings;sd('rm_viewings',viewings);}
+      if(Array.isArray(data.expenses)) {expenses=data.expenses;sd('rm_expenses',expenses);}
+      if(Array.isArray(data.pettycash)) {pettyCash=data.pettycash;sd('rm_pettycash',pettyCash);}
       updateSidebar(); renderSettingsPage(); toast('✓ 備份匯入成功');
     }catch{toast('⚠️ 匯入失敗，請確認檔案格式');}
   };
